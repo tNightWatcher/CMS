@@ -1,0 +1,231 @@
+# CMS 合同管理平台
+
+一个面向中小团队的合同 / 发票管理工具：管理合同、关联发票、维护合同各状态附件、批量导入发票 Excel，并支持登录注册与多用户数据隔离。
+
+- 后端：Java 25 + Spring Boot 4.2 + MyBatis 4.0 + MySQL 8.4 LTS
+- 前端：Thymeleaf 服务端渲染 + Bootstrap 5（无前端构建链，PC / 移动端浏览器自适应）
+- 接口边界：业务逻辑全部落在 service 层，页面与 REST 接口（`/api/**`）共用同一套 service，为后续前后端分离预留边界
+
+## 功能特性
+
+- **账号体系**：注册 / 登录 / 退出 / 当前用户；密码 BCrypt 哈希，会话令牌走 HttpOnly Cookie（页面）或 `Authorization: Bearer`（接口）
+- **数据隔离**：发票、合同按 `user_id` 强制过滤，非本人数据统一返回「资源不存在」
+- **发票管理**：列表多条件查询、详情（含商品明细）、手动新增 / 编辑 / 删除、批量导入 Excel（`.xls` / `.xlsx`）
+- **合同管理**：列表多条件查询、新增 / 编辑 / 删除、合同文件解析（`.doc` / `.docx` 自动提取甲方、乙方、金额、签订日期）
+- **合同状态与附件**：`INITIAL`（初始状态）/ `ONE_SEALED`（单方盖章）/ `BOTH_SEALED`（双方盖章），每个状态至多一个附件（≤ 3M，支持 doc/docx/pdf 及常见图片）
+- **合同 - 发票 1:1 关联**：发票侧关联 / 取消关联，并提供可选合同列表弹窗查询
+- **文件存储可切换**：本地磁盘（默认）或阿里云 OSS，通过配置开关切换，历史附件按各自记录的存储方式读取
+
+## 技术栈
+
+| 类别 | 选型 |
+| --- | --- |
+| 语言 | Java 25 |
+| 后端框架 | Spring Boot 4.2.0（Web MVC、Validation、Thymeleaf） |
+| 持久化 | MyBatis Spring Boot Starter 4.0.1 + MySQL 8.4 LTS |
+| 连接池 | HikariCP（Spring Boot 默认） |
+| 数据库驱动 | `com.mysql:mysql-connector-j`（版本由 Spring Boot BOM 托管） |
+| 文件解析 | Apache POI 6.0.1（poi / poi-ooxml / poi-scratchpad） |
+| 对象存储 | aliyun-sdk-oss 3.18.5（可选） |
+| 密码哈希 | spring-security-crypto 7.2.0（仅 BCrypt，不引入完整过滤器链） |
+| 前端 | Thymeleaf 3.1.7 服务端渲染 + Bootstrap 5.3.8（webjar） |
+| 构建 | Maven Wrapper（`mvnw`），JDK 锁定 25 |
+
+## 目录结构
+
+```
+7_CMS/
+├── cms/                         # 应用工程
+│   ├── src/main/java/com/xinyuan/cms/
+│   │   ├── controller/api/      # REST 接口（/api/auth、/api/invoices、/api/contracts）
+│   │   ├── controller/page/     # 页面控制器（只调用 service + 返回视图名）
+│   │   ├── service/             # 业务逻辑（发票、导入、合同、解析、认证）
+│   │   ├── mapper/              # MyBatis Mapper 接口
+│   │   ├── entity/ dto/ vo/ enums/ common/ security/ storage/ config/
+│   │   └── CmsApplication.java
+│   ├── src/main/resources/
+│   │   ├── application.properties
+│   │   ├── db/schema.sql        # 建表脚本（5 张表）
+│   │   ├── mapper/*.xml         # MyBatis XML
+│   │   ├── templates/           # Thymeleaf 页面（auth / invoice / contract / fragments）
+│   │   └── static/              # css / js / favicon
+│   ├── src/test/java/           # 接口与 Service 测试
+│   ├── pom.xml
+│   ├── mvnw / mvnw.cmd
+│   └── AGENTS.md                # 项目约定（技术栈、分层、规范）
+└── docs/                        # 需求与设计文档
+    ├── 需求/2026-12-17-合同管理平台需求规格说明书.md
+    └── 设计/2026-12-17-API接口设计.md、2026-12-17-数据库表结构设计.md
+```
+
+## 快速开始
+
+### 1. 环境准备
+
+- JDK 25、Maven Wrapper（项目自带，无需单独安装 Maven）
+- MySQL 8.4 LTS（本地或阿里云 RDS 均可）
+
+### 2. 初始化数据库
+
+创建数据库（字符集 `utf8mb4`）后执行建表脚本：
+
+```sql
+CREATE DATABASE cms DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+```
+
+然后使用 `cms/src/main/resources/db/schema.sql` 建表（DataGrip / MySQL 客户端中执行即可，应用不会自动建表）。
+
+### 3. 配置环境变量
+
+敏感信息一律通过环境变量注入，代码与配置文件中不写死：
+
+| 变量 | 说明 | 默认值 |
+| --- | --- | --- |
+| `SERVER_PORT` | 服务端口 | `8080` |
+| `DB_HOST` | MySQL 主机（RDS 外网地址） | `localhost` |
+| `DB_PORT` | MySQL 端口 | `3306` |
+| `DB_NAME` | 数据库名 | `cms` |
+| `DB_USERNAME` | 数据库账号 | `root` |
+| `DB_PASSWORD` | 数据库密码 | 空 |
+| `DB_USE_SSL` | 是否使用 SSL | `true` |
+| `STORAGE_TYPE` | 附件存储方式：`local` / `oss` | `local` |
+| `STORAGE_LOCAL_PATH` | 本地存储目录 | `./data/uploads` |
+| `OSS_ENDPOINT` / `OSS_BUCKET` / `OSS_ACCESS_KEY_ID` / `OSS_ACCESS_KEY_SECRET` / `OSS_PREFIX` | 阿里云 OSS 配置（`STORAGE_TYPE=oss` 时必填） | 空 / `contracts/` |
+| `AUTH_TOKEN_TTL_MILLIS` | 会话令牌有效期（毫秒） | `43200000`（12 小时） |
+
+PowerShell 配置示例（`User` 级别）：
+
+```powershell
+[Environment]::SetEnvironmentVariable("DB_HOST", "rm-xxx.mysql.rds.aliyuncs.com", "User")
+[Environment]::SetEnvironmentVariable("DB_PORT", "3306", "User")
+[Environment]::SetEnvironmentVariable("DB_NAME", "cms", "User")
+[Environment]::SetEnvironmentVariable("DB_USERNAME", "cms_user", "User")
+[Environment]::SetEnvironmentVariable("DB_PASSWORD", "你的密码", "User")
+```
+
+> 注意：环境变量在进程启动时读取。IDE 中已有运行配置时，需完全退出并重启 IDE（或在 Run Configuration → Environment variables 中填写）才会生效。
+
+### 4. 启动
+
+```bash
+# 在 cms/ 目录下
+./mvnw spring-boot:run        # Windows: mvnw.cmd spring-boot:run
+```
+
+启动后访问 <http://localhost:8080>，未登录会跳转到 `/login`，先注册账号再使用。
+
+### 5. 测试与打包
+
+```bash
+./mvnw test                       # 运行全部测试（提交前必须全绿）
+./mvnw clean package -DskipTests  # 本地快速打包
+```
+
+## 配置说明
+
+关键配置位于 `cms/src/main/resources/application.properties`：
+
+- **数据源**：`jdbc:mysql://${DB_HOST}:${DB_PORT}/${DB_NAME}?useUnicode=true&characterEncoding=utf8&useSSL=${DB_USE_SSL:true}&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai`
+- **HikariCP**：`connection-timeout=3000`、`max-lifetime=1740000`（小于 MySQL 默认 `wait_timeout` 28800s）、`leak-detection-threshold=60000`，不配置 `connection-test-query`
+- **MyBatis**：`map-underscore-to-camel-case=true`、默认 `fetch-size=100`、`statement-timeout=30s`
+- **Thymeleaf**：`cache=false`（开发期）、编码 UTF-8
+- **上传限制**：Spring 层 20MB / 30MB 兜底；附件业务层限制 3M（`app.attachment.max-size-bytes=3145728`）
+- **存储开关**：`app.storage.type=local|oss`，新上传走当前开关；读取历史附件按其记录的 `storage_type`
+
+## 接口速览
+
+接口层统一返回 `Result<T>`：`{"code": 0, "message": "ok", "data": ...}`；业务异常返回 HTTP 200 + 业务错误码，系统异常返回 HTTP 500。
+
+认证接口（`/api/auth`，免登录）：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/auth/register` | 注册（账号 3~32 位，密码 6~64 位） |
+| POST | `/api/auth/login` | 登录，返回 token + 用户信息并下发 Cookie |
+| POST | `/api/auth/logout` | 退出登录 |
+| GET | `/api/auth/me` | 当前登录用户 |
+
+发票接口（`/api/invoices`，需登录）：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/invoices` | 列表多条件查询（AND 叠加），默认分页 1/20 |
+| GET | `/api/invoices/{id}` | 详情（含商品明细、关联合同） |
+| POST | `/api/invoices` | 手动新增 |
+| PUT | `/api/invoices/{id}` | 编辑（数电发票号码不可修改） |
+| DELETE | `/api/invoices/{id}` | 删除（已关联合同自动解绑，删除明细） |
+| POST | `/api/invoices/import` | 批量导入 Excel（`.xls` / `.xlsx`） |
+| PUT | `/api/invoices/{id}/contract` | 关联合同（1:1） |
+| DELETE | `/api/invoices/{id}/contract` | 取消关联合同 |
+| GET | `/api/invoices/contract-candidates` | 可选合同列表（关联选择弹窗） |
+
+合同接口（`/api/contracts`，需登录）：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/contracts` | 列表多条件查询（AND 叠加） |
+| GET | `/api/contracts/{id}` | 详情（含附件、关联发票） |
+| POST | `/api/contracts` | 新增 |
+| PUT | `/api/contracts/{id}` | 编辑（允许任意状态切换 / 回退） |
+| DELETE | `/api/contracts/{id}` | 删除（已关联发票自动解绑，同时删除附件） |
+| POST | `/api/contracts/parse` | 解析合同文件（只返回，不落库） |
+| POST | `/api/contracts/{id}/attachments/{status}` | 上传附件（按状态，同状态覆盖） |
+| GET | `/api/contracts/{id}/attachments/{status}` | 下载 / 预览（`?download=true` 强制下载） |
+| DELETE | `/api/contracts/{id}/attachments/{status}` | 删除附件 |
+| GET | `/api/contracts/statuses` | 合同状态枚举 |
+
+页面路由：
+
+- 认证：`/login`、`/register`、`POST /logout`
+- 发票：`/invoices`（列表）、`/invoices/new`、`/invoices/{id}`、`/invoices/{id}/edit`、`/invoices/import`
+- 合同：`/contracts`（列表）、`/contracts/new`、`/contracts/{id}`、`/contracts/{id}/edit`
+
+### 业务错误码
+
+| code | 含义 |
+| --- | --- |
+| 0 | 成功 |
+| 40001 | 参数校验失败 |
+| 40100 | 未登录或登录已过期 |
+| 40101 | 账号或密码错误 |
+| 40401 | 资源不存在（含非本人数据） |
+| 40901 | 数电发票号码已存在 |
+| 40902 | 数电发票号码不可修改 |
+| 40903 | 合同已被其他发票关联 |
+| 40904 | 账号已存在 |
+| 41301 | 附件超过 3M 限制 |
+| 41501 | 附件类型不允许 |
+| 50001 | 文件解析失败 |
+| 50002 | 存储服务异常 |
+| 50000 | 系统内部错误 |
+
+## 数据库表
+
+| 表名 | 说明 |
+| --- | --- |
+| `invoice` | 发票主表（一行一张发票，`invoice_no` 唯一，`contract_id` 唯一） |
+| `invoice_item` | 发票商品明细子表（一行一个商品） |
+| `contract` | 合同表（甲方 / 乙方 / 金额 / 签订日期 / 状态，`invoice_id` 唯一） |
+| `contract_attachment` | 合同附件表（`contract_id + contract_status` 唯一，每状态至多一个） |
+| `sys_user` | 系统用户表（`username` 唯一，`password_hash` 为 BCrypt） |
+
+详细字段与索引见 `docs/设计/2026-12-17-数据库表结构设计.md`。
+
+## 开发规范（摘要）
+
+完整约定见 `cms/AGENTS.md`，要点如下：
+
+- **分层**：controller / service / mapper，禁止跨层调用；controller 只做参数校验与结果转换，业务一律在 service
+- **接口先行**：能力先以 REST 实现（`/api/**`，标准 HTTP 方法语义），页面控制器只调用 service、返回视图名
+- **页面层**：页面渲染用 Model 传数据，模板只做展示与格式化；接口不依赖 HttpSession 页面态，鉴权方式可替换
+- **命名**：类 PascalCase、方法与变量 camelCase、常量全大写下划线
+- **异常**：`/api/**` 由 `@RestControllerAdvice` 统一转 `Result<T>`；页面由 `@ControllerAdvice` 渲染错误页
+- **敏感信息**：一律走环境变量，不提交 `.env`、密钥、证书、本地配置；`data/`（运行时附件）已在 `.gitignore` 中忽略
+- **版本管理**：main（生产）/ develop（集成）/ feature/* / hotfix/*；提交信息 `类型(范围): 简述`（feat / fix / docs / refactor / chore）；禁止直推 main
+
+## 文档
+
+- 需求规格：`docs/需求/2026-12-17-合同管理平台需求规格说明书.md`
+- API 接口设计：`docs/设计/2026-12-17-API接口设计.md`
+- 数据库表结构设计：`docs/设计/2026-12-17-数据库表结构设计.md`
+- 项目约定：`cms/AGENTS.md`
