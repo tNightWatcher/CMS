@@ -1,0 +1,258 @@
+package com.xinyuan.cms.service;
+
+import com.xinyuan.cms.common.BusinessException;
+import com.xinyuan.cms.common.ErrorCode;
+import com.xinyuan.cms.dto.ContractDTO;
+import com.xinyuan.cms.entity.Contract;
+import com.xinyuan.cms.entity.ContractAttachment;
+import com.xinyuan.cms.entity.Invoice;
+import com.xinyuan.cms.enums.ContractStatus;
+import com.xinyuan.cms.mapper.ContractAttachmentMapper;
+import com.xinyuan.cms.mapper.ContractMapper;
+import com.xinyuan.cms.mapper.InvoiceMapper;
+import com.xinyuan.cms.security.CurrentUser;
+import com.xinyuan.cms.storage.FileStorageService;
+import com.xinyuan.cms.storage.StorageRouter;
+import com.xinyuan.cms.vo.ContractDetailVO;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.io.InputStream;
+import java.util.List;
+
+/**
+ * 合同业务服务：增删改查、附件管理、删除自动解绑。
+ */
+@Service
+public class ContractService {
+
+    private final ContractMapper contractMapper;
+    private final ContractAttachmentMapper attachmentMapper;
+    private final InvoiceMapper invoiceMapper;
+    private final StorageRouter storageRouter;
+
+    public ContractService(ContractMapper contractMapper,
+                           ContractAttachmentMapper attachmentMapper,
+                           InvoiceMapper invoiceMapper,
+                           StorageRouter storageRouter) {
+        this.contractMapper = contractMapper;
+        this.attachmentMapper = attachmentMapper;
+        this.invoiceMapper = invoiceMapper;
+        this.storageRouter = storageRouter;
+    }
+
+    public com.xinyuan.cms.common.PageResult<Contract> page(ContractMapper.ContractQuery query, int page, int size) {
+        if (page < 1) {
+            page = 1;
+        }
+        if (size < 1) {
+            size = 20;
+        }
+        // 数据隔离：强制限定当前登录用户
+        query.setUserId(CurrentUser.requireUserId());
+        long total = contractMapper.count(query);
+        int offset = (page - 1) * size;
+        List<Contract> list = contractMapper.selectPage(query, offset, size);
+        return com.xinyuan.cms.common.PageResult.of(list, total, page, size);
+    }
+
+    public Contract getById(Long id) {
+        Contract contract = contractMapper.selectById(id);
+        if (contract == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "合同不存在: " + id);
+        }
+        // 数据隔离：非本人数据视为不存在
+        Long userId = CurrentUser.userIdOrNull();
+        if (userId != null && !userId.equals(contract.getUserId())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "合同不存在: " + id);
+        }
+        return contract;
+    }
+
+    public ContractDetailVO getDetail(Long id) {
+        Contract contract = getById(id);
+        List<ContractAttachment> attachments = attachmentMapper.selectByContractId(id);
+        ContractDetailVO vo = ContractDetailVO.from(contract, attachments);
+        if (contract.getInvoiceId() != null) {
+            Invoice invoice = invoiceMapper.selectById(contract.getInvoiceId());
+            if (invoice != null) {
+                ContractDetailVO.InvoiceBrief brief = new ContractDetailVO.InvoiceBrief();
+                brief.setId(invoice.getId());
+                brief.setInvoiceNo(invoice.getInvoiceNo());
+                brief.setBuyerName(invoice.getBuyerName());
+                brief.setTotalAmount(invoice.getTotalAmount());
+                brief.setInvoiceDate(invoice.getInvoiceDate());
+                vo.setInvoice(brief);
+            }
+        }
+        return vo;
+    }
+
+    @Transactional
+    public Contract create(ContractDTO dto) {
+        validate(dto, true);
+        Contract contract = new Contract();
+        contract.setPartyA(dto.getPartyA().trim());
+        contract.setPartyB(dto.getPartyB().trim());
+        contract.setTotalAmount(dto.getTotalAmount());
+        contract.setContractDate(dto.getContractDate());
+        contract.setStatus(normalizeStatus(dto.getStatus(), ContractStatus.INITIAL.name()));
+        contract.setUserId(CurrentUser.requireUserId());
+        contractMapper.insert(contract);
+        return contract;
+    }
+
+    @Transactional
+    public Contract update(Long id, ContractDTO dto) {
+        Contract existing = getById(id);
+        validate(dto, false);
+        existing.setPartyA(dto.getPartyA() == null ? existing.getPartyA() : dto.getPartyA().trim());
+        existing.setPartyB(dto.getPartyB() == null ? existing.getPartyB() : dto.getPartyB().trim());
+        if (dto.getTotalAmount() != null) {
+            existing.setTotalAmount(dto.getTotalAmount());
+        }
+        if (dto.getContractDate() != null) {
+            existing.setContractDate(dto.getContractDate());
+        }
+        if (dto.getStatus() != null && !dto.getStatus().isBlank()) {
+            existing.setStatus(normalizeStatus(dto.getStatus(), existing.getStatus()));
+        }
+        contractMapper.update(existing);
+        return existing;
+    }
+
+    /**
+     * 删除合同：若已关联发票则自动解绑；同时删除该合同的所有附件（记录 + 文件）。
+     *
+     * @return 被解绑的发票号（无关联时为 null）
+     */
+    @Transactional
+    public String delete(Long id) {
+        Contract contract = getById(id);
+        String unlinkedInvoiceNo = null;
+        if (contract.getInvoiceId() != null) {
+            Invoice invoice = invoiceMapper.selectById(contract.getInvoiceId());
+            if (invoice != null) {
+                unlinkedInvoiceNo = invoice.getInvoiceNo();
+                invoiceMapper.unbindContract(invoice.getId());
+            }
+            contractMapper.unbindInvoice(id);
+        }
+        // 删除附件记录与文件
+        List<ContractAttachment> attachments = attachmentMapper.selectByContractId(id);
+        for (ContractAttachment a : attachments) {
+            FileStorageService storage = storageRouter.forType(a.getStorageType());
+            storage.delete(a.getStorageKey());
+        }
+        attachmentMapper.deleteByContractId(id);
+        contractMapper.deleteById(id);
+        return unlinkedInvoiceNo;
+    }
+
+    /**
+     * 上传/覆盖某状态的附件。
+     */
+    @Transactional
+    public ContractAttachment uploadAttachment(Long contractId, String status, String originalName,
+                                               String contentType, InputStream inputStream, long size) {
+        // getById 内含数据隔离校验：非本人合同视为不存在
+        Contract contract = getById(contractId);
+        String normalizedStatus = normalizeStatus(status, null);
+        if (normalizedStatus == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "非法的合同状态: " + status);
+        }
+        FileStorageService storage = storageRouter.active();
+        String key = buildKey(contractId, normalizedStatus, originalName);
+
+        ContractAttachment existing = attachmentMapper.selectByContractAndStatus(contractId, normalizedStatus);
+        if (existing != null) {
+            // 覆盖：删除旧文件（旧存储类型可能不同）
+            FileStorageService oldStorage = storageRouter.forType(existing.getStorageType());
+            oldStorage.delete(existing.getStorageKey());
+            existing.setOriginalName(originalName);
+            existing.setStorageType(storage.type());
+            existing.setStorageKey(key);
+            existing.setFileSize(size);
+            existing.setContentType(contentType);
+            storage.store(inputStream, key, contentType, size);
+            attachmentMapper.update(existing);
+            return attachmentMapper.selectByContractAndStatus(contractId, normalizedStatus);
+        } else {
+            storage.store(inputStream, key, contentType, size);
+            ContractAttachment attachment = new ContractAttachment();
+            attachment.setContractId(contractId);
+            attachment.setContractStatus(normalizedStatus);
+            attachment.setOriginalName(originalName);
+            attachment.setStorageType(storage.type());
+            attachment.setStorageKey(key);
+            attachment.setFileSize(size);
+            attachment.setContentType(contentType);
+            attachmentMapper.insert(attachment);
+            return attachment;
+        }
+    }
+
+    public ContractAttachment getAttachment(Long contractId, String status) {
+        // 数据隔离：附件所属合同必须属于当前用户
+        getById(contractId);
+        ContractAttachment attachment = attachmentMapper.selectByContractAndStatus(contractId, status);
+        if (attachment == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "附件不存在");
+        }
+        return attachment;
+    }
+
+    public InputStream loadAttachment(ContractAttachment attachment) {
+        return storageRouter.forType(attachment.getStorageType()).load(attachment.getStorageKey());
+    }
+
+    @Transactional
+    public void deleteAttachment(Long contractId, String status) {
+        // 数据隔离：附件所属合同必须属于当前用户
+        getById(contractId);
+        ContractAttachment attachment = attachmentMapper.selectByContractAndStatus(contractId, status);
+        if (attachment == null) {
+            return;
+        }
+        storageRouter.forType(attachment.getStorageType()).delete(attachment.getStorageKey());
+        attachmentMapper.deleteByContractAndStatus(contractId, status);
+    }
+
+    private void validate(ContractDTO dto, boolean create) {
+        if (create) {
+            if (dto.getPartyA() == null || dto.getPartyA().isBlank()) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "甲方不能为空");
+            }
+            if (dto.getPartyB() == null || dto.getPartyB().isBlank()) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "乙方不能为空");
+            }
+            if (dto.getTotalAmount() == null) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "合同总金额不能为空");
+            }
+            if (dto.getContractDate() == null) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "合同日期不能为空");
+            }
+        }
+    }
+
+    private String normalizeStatus(String status, String defaultValue) {
+        if (status == null || status.isBlank()) {
+            return defaultValue;
+        }
+        if (!ContractStatus.isValid(status)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "非法的合同状态: " + status);
+        }
+        return status;
+    }
+
+    private String buildKey(Long contractId, String status, String originalName) {
+        String ext = "";
+        if (originalName != null) {
+            int dot = originalName.lastIndexOf('.');
+            if (dot >= 0) {
+                ext = originalName.substring(dot).toLowerCase();
+            }
+        }
+        return "contract/" + contractId + "/" + status + "_" + System.currentTimeMillis() + ext;
+    }
+}

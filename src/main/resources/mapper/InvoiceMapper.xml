@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xinyuan.cms.mapper.InvoiceMapper">
+
+    <sql id="columns">
+        id, invoice_no, invoice_code, invoice_number, seller_tax_no, seller_name,
+        buyer_tax_no, buyer_name, invoice_date, amount, tax_amount, total_amount,
+        invoice_source, invoice_type, invoice_status, is_positive, risk_level,
+        issuer, remark, contract_id, user_id, create_time, update_time
+    </sql>
+
+    <insert id="insert" parameterType="com.xinyuan.cms.entity.Invoice"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO invoice (
+            invoice_no, invoice_code, invoice_number, seller_tax_no, seller_name,
+            buyer_tax_no, buyer_name, invoice_date, amount, tax_amount, total_amount,
+            invoice_source, invoice_type, invoice_status, is_positive, risk_level,
+            issuer, remark, contract_id, user_id
+        ) VALUES (
+            #{invoiceNo}, #{invoiceCode}, #{invoiceNumber}, #{sellerTaxNo}, #{sellerName},
+            #{buyerTaxNo}, #{buyerName}, #{invoiceDate}, #{amount}, #{taxAmount}, #{totalAmount},
+            #{invoiceSource}, #{invoiceType}, #{invoiceStatus}, #{isPositive}, #{riskLevel},
+            #{issuer}, #{remark}, #{contractId}, #{userId}
+        )
+    </insert>
+
+    <!-- 编辑：invoice_no 不参与更新（数电发票号码不可修改） -->
+    <update id="update" parameterType="com.xinyuan.cms.entity.Invoice">
+        UPDATE invoice
+        SET invoice_code = #{invoiceCode},
+            invoice_number = #{invoiceNumber},
+            seller_tax_no = #{sellerTaxNo},
+            seller_name = #{sellerName},
+            buyer_tax_no = #{buyerTaxNo},
+            buyer_name = #{buyerName},
+            invoice_date = #{invoiceDate},
+            amount = #{amount},
+            tax_amount = #{taxAmount},
+            total_amount = #{totalAmount},
+            invoice_source = #{invoiceSource},
+            invoice_type = #{invoiceType},
+            invoice_status = #{invoiceStatus},
+            is_positive = #{isPositive},
+            risk_level = #{riskLevel},
+            issuer = #{issuer},
+            remark = #{remark}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM invoice WHERE id = #{id}
+    </delete>
+
+    <select id="selectById" resultType="com.xinyuan.cms.entity.Invoice">
+        SELECT <include refid="columns"/> FROM invoice WHERE id = #{id}
+    </select>
+
+    <select id="selectByInvoiceNo" resultType="com.xinyuan.cms.entity.Invoice">
+        SELECT <include refid="columns"/> FROM invoice WHERE invoice_no = #{invoiceNo}
+    </select>
+
+    <select id="countByInvoiceNo" resultType="long">
+        SELECT COUNT(1) FROM invoice WHERE invoice_no = #{invoiceNo}
+    </select>
+
+    <sql id="queryWhere">
+        <where>
+            AND user_id = #{q.userId}
+            <if test="q.invoiceNo != null and q.invoiceNo != ''">
+                AND invoice_no LIKE CONCAT('%', #{q.invoiceNo}, '%')
+            </if>
+            <if test="q.totalAmountMin != null">
+                AND total_amount &gt;= #{q.totalAmountMin}
+            </if>
+            <if test="q.totalAmountMax != null">
+                AND total_amount &lt;= #{q.totalAmountMax}
+            </if>
+            <if test="q.invoiceDateStart != null">
+                AND invoice_date &gt;= #{q.invoiceDateStart}
+            </if>
+            <if test="q.invoiceDateEnd != null">
+                AND invoice_date &lt;= #{q.invoiceDateEnd}
+            </if>
+            <if test="q.buyerName != null and q.buyerName != ''">
+                AND buyer_name LIKE CONCAT('%', #{q.buyerName}, '%')
+            </if>
+            <if test="q.invoiceType != null and q.invoiceType != ''">
+                AND invoice_type = #{q.invoiceType}
+            </if>
+            <if test="q.invoiceStatus != null and q.invoiceStatus != ''">
+                AND invoice_status = #{q.invoiceStatus}
+            </if>
+            <if test="q.issuer != null and q.issuer != ''">
+                AND issuer LIKE CONCAT('%', #{q.issuer}, '%')
+            </if>
+        </where>
+    </sql>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(1) FROM invoice
+        <include refid="queryWhere"/>
+    </select>
+
+    <select id="selectPage" resultType="com.xinyuan.cms.entity.Invoice">
+        SELECT <include refid="columns"/> FROM invoice
+        <include refid="queryWhere"/>
+        ORDER BY invoice_date DESC, id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <update id="bindContract">
+        UPDATE invoice SET contract_id = #{contractId} WHERE id = #{invoiceId}
+    </update>
+
+    <update id="unbindContract">
+        UPDATE invoice SET contract_id = NULL WHERE id = #{invoiceId}
+    </update>
+
+</mapper>

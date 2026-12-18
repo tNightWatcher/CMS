@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xinyuan.cms.mapper.InvoiceItemMapper">
+
+    <sql id="columns">
+        id, invoice_id, invoice_no, tax_category_code, special_business_type,
+        goods_name, spec_model, unit, quantity, unit_price, amount, tax_rate, tax_amount, create_time
+    </sql>
+
+    <insert id="insert" parameterType="com.xinyuan.cms.entity.InvoiceItem"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO invoice_item (
+            invoice_id, invoice_no, tax_category_code, special_business_type,
+            goods_name, spec_model, unit, quantity, unit_price, amount, tax_rate, tax_amount
+        ) VALUES (
+            #{invoiceId}, #{invoiceNo}, #{taxCategoryCode}, #{specialBusinessType},
+            #{goodsName}, #{specModel}, #{unit}, #{quantity}, #{unitPrice}, #{amount}, #{taxRate}, #{taxAmount}
+        )
+    </insert>
+
+    <insert id="batchInsert">
+        INSERT INTO invoice_item (
+            invoice_id, invoice_no, tax_category_code, special_business_type,
+            goods_name, spec_model, unit, quantity, unit_price, amount, tax_rate, tax_amount
+        ) VALUES
+        <foreach collection="items" item="it" separator=",">
+            (
+                #{it.invoiceId}, #{it.invoiceNo}, #{it.taxCategoryCode}, #{it.specialBusinessType},
+                #{it.goodsName}, #{it.specModel}, #{it.unit}, #{it.quantity}, #{it.unitPrice},
+                #{it.amount}, #{it.taxRate}, #{it.taxAmount}
+            )
+        </foreach>
+    </insert>
+
+    <delete id="deleteByInvoiceId">
+        DELETE FROM invoice_item WHERE invoice_id = #{invoiceId}
+    </delete>
+
+    <delete id="deleteByInvoiceNo">
+        DELETE FROM invoice_item WHERE invoice_no = #{invoiceNo}
+    </delete>
+
+    <select id="selectByInvoiceId" resultType="com.xinyuan.cms.entity.InvoiceItem">
+        SELECT <include refid="columns"/> FROM invoice_item
+        WHERE invoice_id = #{invoiceId}
+        ORDER BY id ASC
+    </select>
+
+</mapper>

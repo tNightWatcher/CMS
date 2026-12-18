@@ -1,0 +1,288 @@
+package com.xinyuan.cms.service;
+
+import com.xinyuan.cms.common.BusinessException;
+import com.xinyuan.cms.common.ErrorCode;
+import com.xinyuan.cms.dto.ContractDTO;
+import com.xinyuan.cms.dto.InvoiceDTO;
+import com.xinyuan.cms.dto.InvoiceItemDTO;
+import com.xinyuan.cms.entity.Contract;
+import com.xinyuan.cms.entity.Invoice;
+import com.xinyuan.cms.entity.InvoiceItem;
+import com.xinyuan.cms.enums.ContractStatus;
+import com.xinyuan.cms.mapper.ContractMapper;
+import com.xinyuan.cms.mapper.InvoiceItemMapper;
+import com.xinyuan.cms.mapper.InvoiceMapper;
+import com.xinyuan.cms.security.CurrentUser;
+import com.xinyuan.cms.vo.ContractCandidateVO;
+import com.xinyuan.cms.vo.ContractDetailVO;
+import com.xinyuan.cms.vo.InvoiceDetailVO;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 发票业务服务：增删改查、导入、关联合同。
+ */
+@Service
+public class InvoiceService {
+
+    private final InvoiceMapper invoiceMapper;
+    private final InvoiceItemMapper invoiceItemMapper;
+    private final ContractMapper contractMapper;
+    private final ContractService contractService;
+
+    public InvoiceService(InvoiceMapper invoiceMapper,
+                          InvoiceItemMapper invoiceItemMapper,
+                          ContractMapper contractMapper,
+                          ContractService contractService) {
+        this.invoiceMapper = invoiceMapper;
+        this.invoiceItemMapper = invoiceItemMapper;
+        this.contractMapper = contractMapper;
+        this.contractService = contractService;
+    }
+
+    /**
+     * 多条件分页查询（条件 AND 叠加）。
+     */
+    public com.xinyuan.cms.common.PageResult<Invoice> page(InvoiceMapper.InvoiceQuery query, int page, int size) {
+        if (page < 1) {
+            page = 1;
+        }
+        if (size < 1) {
+            size = 20;
+        }
+        // 数据隔离：强制限定当前登录用户
+        query.setUserId(CurrentUser.requireUserId());
+        long total = invoiceMapper.count(query);
+        int offset = (page - 1) * size;
+        List<Invoice> list = invoiceMapper.selectPage(query, offset, size);
+        return com.xinyuan.cms.common.PageResult.of(list, total, page, size);
+    }
+
+    public Invoice getById(Long id) {
+        Invoice invoice = invoiceMapper.selectById(id);
+        if (invoice == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "发票不存在: " + id);
+        }
+        // 数据隔离：非本人数据视为不存在
+        Long userId = CurrentUser.userIdOrNull();
+        if (userId != null && !userId.equals(invoice.getUserId())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "发票不存在: " + id);
+        }
+        return invoice;
+    }
+
+    public InvoiceDetailVO getDetail(Long id) {
+        Invoice invoice = getById(id);
+        InvoiceDetailVO vo = new InvoiceDetailVO();
+        vo.setId(invoice.getId());
+        vo.setInvoiceNo(invoice.getInvoiceNo());
+        vo.setInvoiceCode(invoice.getInvoiceCode());
+        vo.setInvoiceNumber(invoice.getInvoiceNumber());
+        vo.setSellerTaxNo(invoice.getSellerTaxNo());
+        vo.setSellerName(invoice.getSellerName());
+        vo.setBuyerTaxNo(invoice.getBuyerTaxNo());
+        vo.setBuyerName(invoice.getBuyerName());
+        vo.setInvoiceDate(invoice.getInvoiceDate());
+        vo.setAmount(invoice.getAmount());
+        vo.setTaxAmount(invoice.getTaxAmount());
+        vo.setTotalAmount(invoice.getTotalAmount());
+        vo.setInvoiceSource(invoice.getInvoiceSource());
+        vo.setInvoiceType(invoice.getInvoiceType());
+        vo.setInvoiceStatus(invoice.getInvoiceStatus());
+        vo.setIsPositive(invoice.getIsPositive());
+        vo.setRiskLevel(invoice.getRiskLevel());
+        vo.setIssuer(invoice.getIssuer());
+        vo.setRemark(invoice.getRemark());
+        vo.setContractId(invoice.getContractId());
+        vo.setCreateTime(invoice.getCreateTime());
+        vo.setUpdateTime(invoice.getUpdateTime());
+        vo.setItems(invoiceItemMapper.selectByInvoiceId(id));
+        if (invoice.getContractId() != null) {
+            Contract contract = contractMapper.selectById(invoice.getContractId());
+            if (contract != null) {
+                InvoiceDetailVO.ContractBrief brief = new InvoiceDetailVO.ContractBrief();
+                brief.setId(contract.getId());
+                brief.setPartyA(contract.getPartyA());
+                brief.setPartyB(contract.getPartyB());
+                brief.setTotalAmount(contract.getTotalAmount());
+                brief.setContractDate(contract.getContractDate());
+                brief.setStatus(contract.getStatus());
+                vo.setContract(brief);
+            }
+        }
+        return vo;
+    }
+
+    public List<InvoiceItem> getItems(Long invoiceId) {
+        return invoiceItemMapper.selectByInvoiceId(invoiceId);
+    }
+
+    /**
+     * 手动新增发票（数电发票号码唯一校验）。
+     */
+    @Transactional
+    public Invoice create(InvoiceDTO dto) {
+        String invoiceNo = dto.getInvoiceNo() == null ? null : dto.getInvoiceNo().trim();
+        if (invoiceNo == null || invoiceNo.isEmpty()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "数电发票号码不能为空");
+        }
+        if (invoiceMapper.countByInvoiceNo(invoiceNo) > 0) {
+            throw new BusinessException(ErrorCode.INVOICE_NO_DUPLICATE, "数电发票号码已存在: " + invoiceNo);
+        }
+        Invoice invoice = new Invoice();
+        applyDto(invoice, dto);
+        invoice.setInvoiceNo(invoiceNo);
+        invoice.setUserId(CurrentUser.requireUserId());
+        invoiceMapper.insert(invoice);
+        saveItems(invoice.getId(), invoiceNo, dto.getItems());
+        return invoice;
+    }
+
+    /**
+     * 编辑发票：数电发票号码不可修改，其余字段可改；商品明细整体替换。
+     */
+    @Transactional
+    public Invoice update(Long id, InvoiceDTO dto) {
+        Invoice existing = getById(id);
+        String newNo = dto.getInvoiceNo() == null ? null : dto.getInvoiceNo().trim();
+        if (newNo != null && !newNo.isEmpty() && !newNo.equals(existing.getInvoiceNo())) {
+            throw new BusinessException(ErrorCode.INVOICE_NO_IMMUTABLE, "数电发票号码不可修改");
+        }
+        applyDto(existing, dto);
+        invoiceMapper.update(existing);
+        // 商品明细整体替换
+        invoiceItemMapper.deleteByInvoiceId(id);
+        saveItems(id, existing.getInvoiceNo(), dto.getItems());
+        return existing;
+    }
+
+    /**
+     * 删除发票：解除其与合同的关联（若存在），并删除商品明细。
+     */
+    @Transactional
+    public void delete(Long id) {
+        Invoice invoice = getById(id);
+        if (invoice.getContractId() != null) {
+            contractMapper.unbindInvoice(invoice.getContractId());
+        }
+        invoiceItemMapper.deleteByInvoiceId(id);
+        invoiceMapper.deleteById(id);
+    }
+
+    /**
+     * 关联合同（1:1）。若该发票已关联其他合同，先解除旧关联。
+     */
+    @Transactional
+    public void linkContract(Long invoiceId, Long contractId) {
+        Invoice invoice = getById(invoiceId);
+        if (contractId == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "contractId 不能为空");
+        }
+        Contract contract = contractMapper.selectById(contractId);
+        if (contract == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "合同不存在: " + contractId);
+        }
+        // 数据隔离：仅允许关联本人的合同
+        Long userId = CurrentUser.userIdOrNull();
+        if (userId != null && !userId.equals(contract.getUserId())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "合同不存在: " + contractId);
+        }
+        if (contract.getInvoiceId() != null && !contract.getInvoiceId().equals(invoiceId)) {
+            throw new BusinessException(ErrorCode.CONTRACT_ALREADY_LINKED, "该合同已被其他发票关联");
+        }
+        // 解除当前发票旧的关联
+        if (invoice.getContractId() != null && !invoice.getContractId().equals(contractId)) {
+            contractMapper.unbindInvoice(invoice.getContractId());
+        }
+        invoiceMapper.bindContract(invoiceId, contractId);
+        contractMapper.bindInvoice(contractId, invoiceId);
+    }
+
+    /**
+     * 取消关联。
+     */
+    @Transactional
+    public void unlinkContract(Long invoiceId) {
+        Invoice invoice = getById(invoiceId);
+        if (invoice.getContractId() != null) {
+            contractMapper.unbindInvoice(invoice.getContractId());
+        }
+        invoiceMapper.unbindContract(invoiceId);
+    }
+
+    /**
+     * 关联合同候选列表（已关联其他发票的合同标注 linked）。
+     */
+    public com.xinyuan.cms.common.PageResult<ContractCandidateVO> contractCandidates(
+            BigDecimal totalAmountMin, BigDecimal totalAmountMax, String partyB, String partyA,
+            LocalDate dateStart, LocalDate dateEnd, Long currentInvoiceId, int page, int size) {
+        ContractMapper.ContractQuery q = new ContractMapper.ContractQuery();
+        q.setTotalAmountMin(totalAmountMin);
+        q.setTotalAmountMax(totalAmountMax);
+        q.setPartyB(partyB);
+        q.setPartyA(partyA);
+        q.setContractDateStart(dateStart);
+        q.setContractDateEnd(dateEnd);
+        // 候选列表仅显示当前用户的合同（contractService.page 内部会再强制设置 userId）
+        com.xinyuan.cms.common.PageResult<Contract> contracts = contractService.page(q, page, size);
+        List<ContractCandidateVO> list = new ArrayList<>();
+        for (Contract c : contracts.getList()) {
+            boolean linked = c.getInvoiceId() != null
+                    && (currentInvoiceId == null || !c.getInvoiceId().equals(currentInvoiceId));
+            list.add(ContractCandidateVO.from(c, linked));
+        }
+        return com.xinyuan.cms.common.PageResult.of(list, contracts.getTotal(), contracts.getPage(), contracts.getSize());
+    }
+
+    /**
+     * 保存商品明细（批量）。
+     */
+    public void saveItems(Long invoiceId, String invoiceNo, List<InvoiceItemDTO> items) {
+        if (items == null || items.isEmpty()) {
+            return;
+        }
+        List<InvoiceItem> entities = new ArrayList<>();
+        for (InvoiceItemDTO d : items) {
+            InvoiceItem it = new InvoiceItem();
+            it.setInvoiceId(invoiceId);
+            it.setInvoiceNo(invoiceNo);
+            it.setTaxCategoryCode(d.getTaxCategoryCode());
+            it.setSpecialBusinessType(d.getSpecialBusinessType());
+            it.setGoodsName(d.getGoodsName());
+            it.setSpecModel(d.getSpecModel());
+            it.setUnit(d.getUnit());
+            it.setQuantity(d.getQuantity());
+            it.setUnitPrice(d.getUnitPrice());
+            it.setAmount(d.getAmount());
+            it.setTaxRate(d.getTaxRate());
+            it.setTaxAmount(d.getTaxAmount());
+            entities.add(it);
+        }
+        invoiceItemMapper.batchInsert(entities);
+    }
+
+    private void applyDto(Invoice invoice, InvoiceDTO dto) {
+        invoice.setInvoiceCode(dto.getInvoiceCode());
+        invoice.setInvoiceNumber(dto.getInvoiceNumber());
+        invoice.setSellerTaxNo(dto.getSellerTaxNo());
+        invoice.setSellerName(dto.getSellerName());
+        invoice.setBuyerTaxNo(dto.getBuyerTaxNo());
+        invoice.setBuyerName(dto.getBuyerName());
+        invoice.setInvoiceDate(dto.getInvoiceDate());
+        invoice.setAmount(dto.getAmount());
+        invoice.setTaxAmount(dto.getTaxAmount());
+        invoice.setTotalAmount(dto.getTotalAmount());
+        invoice.setInvoiceSource(dto.getInvoiceSource());
+        invoice.setInvoiceType(dto.getInvoiceType());
+        invoice.setInvoiceStatus(dto.getInvoiceStatus());
+        invoice.setIsPositive(dto.getIsPositive() == null ? null : (dto.getIsPositive() ? 1 : 0));
+        invoice.setRiskLevel(dto.getRiskLevel());
+        invoice.setIssuer(dto.getIssuer());
+        invoice.setRemark(dto.getRemark());
+    }
+}

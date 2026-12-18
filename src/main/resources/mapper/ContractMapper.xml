@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xinyuan.cms.mapper.ContractMapper">
+
+    <sql id="columns">
+        id, party_a, party_b, total_amount, contract_date, status, invoice_id, user_id, create_time, update_time
+    </sql>
+
+    <insert id="insert" parameterType="com.xinyuan.cms.entity.Contract"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO contract (
+            party_a, party_b, total_amount, contract_date, status, invoice_id, user_id
+        ) VALUES (
+            #{partyA}, #{partyB}, #{totalAmount}, #{contractDate}, #{status}, #{invoiceId}, #{userId}
+        )
+    </insert>
+
+    <update id="update" parameterType="com.xinyuan.cms.entity.Contract">
+        UPDATE contract
+        SET party_a = #{partyA},
+            party_b = #{partyB},
+            total_amount = #{totalAmount},
+            contract_date = #{contractDate},
+            status = #{status}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM contract WHERE id = #{id}
+    </delete>
+
+    <select id="selectById" resultType="com.xinyuan.cms.entity.Contract">
+        SELECT <include refid="columns"/> FROM contract WHERE id = #{id}
+    </select>
+
+    <select id="selectByInvoiceId" resultType="com.xinyuan.cms.entity.Contract">
+        SELECT <include refid="columns"/> FROM contract WHERE invoice_id = #{invoiceId}
+    </select>
+
+    <sql id="queryWhere">
+        <where>
+            AND user_id = #{q.userId}
+            <if test="q.partyA != null and q.partyA != ''">
+                AND party_a LIKE CONCAT('%', #{q.partyA}, '%')
+            </if>
+            <if test="q.partyB != null and q.partyB != ''">
+                AND party_b LIKE CONCAT('%', #{q.partyB}, '%')
+            </if>
+            <if test="q.totalAmountMin != null">
+                AND total_amount &gt;= #{q.totalAmountMin}
+            </if>
+            <if test="q.totalAmountMax != null">
+                AND total_amount &lt;= #{q.totalAmountMax}
+            </if>
+            <if test="q.contractDateStart != null">
+                AND contract_date &gt;= #{q.contractDateStart}
+            </if>
+            <if test="q.contractDateEnd != null">
+                AND contract_date &lt;= #{q.contractDateEnd}
+            </if>
+            <if test="q.status != null and q.status != ''">
+                AND status = #{q.status}
+            </if>
+            <if test="q.onlyUnlinked != null and q.onlyUnlinked">
+                AND (invoice_id IS NULL
+                <if test="q.currentInvoiceId != null">
+                    OR invoice_id = #{q.currentInvoiceId}
+                </if>
+                )
+            </if>
+        </where>
+    </sql>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(1) FROM contract
+        <include refid="queryWhere"/>
+    </select>
+
+    <select id="selectPage" resultType="com.xinyuan.cms.entity.Contract">
+        SELECT <include refid="columns"/> FROM contract
+        <include refid="queryWhere"/>
+        ORDER BY create_time DESC, id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <update id="bindInvoice">
+        UPDATE contract SET invoice_id = #{invoiceId} WHERE id = #{contractId}
+    </update>
+
+    <update id="unbindInvoice">
+        UPDATE contract SET invoice_id = NULL WHERE id = #{contractId}
+    </update>
+
+</mapper>

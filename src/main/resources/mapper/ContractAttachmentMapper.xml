@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xinyuan.cms.mapper.ContractAttachmentMapper">
+
+    <sql id="columns">
+        id, contract_id, contract_status, original_name, storage_type, storage_key,
+        file_size, content_type, upload_time
+    </sql>
+
+    <insert id="insert" parameterType="com.xinyuan.cms.entity.ContractAttachment"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO contract_attachment (
+            contract_id, contract_status, original_name, storage_type, storage_key,
+            file_size, content_type
+        ) VALUES (
+            #{contractId}, #{contractStatus}, #{originalName}, #{storageType}, #{storageKey},
+            #{fileSize}, #{contentType}
+        )
+    </insert>
+
+    <!-- 覆盖：同一 (contract_id, contract_status) 更新原记录 -->
+    <update id="update" parameterType="com.xinyuan.cms.entity.ContractAttachment">
+        UPDATE contract_attachment
+        SET original_name = #{originalName},
+            storage_type = #{storageType},
+            storage_key = #{storageKey},
+            file_size = #{fileSize},
+            content_type = #{contentType},
+            upload_time = CURRENT_TIMESTAMP
+        WHERE contract_id = #{contractId} AND contract_status = #{contractStatus}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM contract_attachment WHERE id = #{id}
+    </delete>
+
+    <delete id="deleteByContractId">
+        DELETE FROM contract_attachment WHERE contract_id = #{contractId}
+    </delete>
+
+    <delete id="deleteByContractAndStatus">
+        DELETE FROM contract_attachment
+        WHERE contract_id = #{contractId} AND contract_status = #{contractStatus}
+    </delete>
+
+    <select id="selectByContractAndStatus" resultType="com.xinyuan.cms.entity.ContractAttachment">
+        SELECT <include refid="columns"/> FROM contract_attachment
+        WHERE contract_id = #{contractId} AND contract_status = #{contractStatus}
+    </select>
+
+    <select id="selectByContractId" resultType="com.xinyuan.cms.entity.ContractAttachment">
+        SELECT <include refid="columns"/> FROM contract_attachment
+        WHERE contract_id = #{contractId}
+        ORDER BY contract_status ASC
+    </select>
+
+</mapper>

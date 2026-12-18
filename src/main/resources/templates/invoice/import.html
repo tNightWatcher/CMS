@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head}"></head>
+<body>
+<nav th:replace="~{fragments/common :: navbar('invoices')}"></nav>
+
+<div class="container-fluid px-4">
+    <div class="page-header">
+        <h4>批量导入发票</h4>
+        <a class="btn btn-outline-secondary" th:href="@{/invoices}">返回列表</a>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">上传 Excel 文件</div>
+        <div class="card-body">
+            <form onsubmit="return submitInvoiceImport(event)">
+                <div class="mb-3">
+                    <label class="form-label required">选择文件（.xls / .xlsx）</label>
+                    <input type="file" class="form-control" accept=".xls,.xlsx">
+                </div>
+                <button type="submit" class="btn btn-primary">开始导入</button>
+            </form>
+            <ul class="text-muted small mt-3 mb-0">
+                <li>读取 Sheet「发票基础信息」导入发票主表；读取「信息汇总表」按数电发票号码挂商品明细。</li>
+                <li>按数电发票号码查重：库中已存在则整张跳过；同批次重复只取第一条。</li>
+                <li>自动跳过合计行与数电发票号码为空的行。</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header fw-semibold">导入结果</div>
+        <div class="card-body" id="importResult">
+            <span class="text-muted">尚未导入</span>
+        </div>
+    </div>
+</div>
+
+<div id="toastContainer" class="position-fixed top-0 end-0 p-3" style="z-index:1080; max-width:360px;"></div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

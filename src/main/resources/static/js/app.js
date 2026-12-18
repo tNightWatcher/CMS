@@ -1,0 +1,444 @@
+/**
+ * 合同管理平台 前端公共脚本。
+ * 只负责页面交互（调用 /api/** 接口、表单提交、弹窗），不承载业务逻辑。
+ */
+(function () {
+    "use strict";
+
+    /* ---------------- 通用工具 ---------------- */
+
+    // 统一请求封装：解析 Result<T>，非 0 视为业务失败
+    window.cmsRequest = async function (url, options) {
+        const opts = Object.assign({credentials: "same-origin"}, options || {});
+        const resp = await fetch(url, opts);
+        let body;
+        try {
+            body = await resp.json();
+        } catch (e) {
+            throw new Error("响应解析失败（HTTP " + resp.status + "）");
+        }
+        if (body.code === 40100) {
+            // 登录已失效：跳转登录页，登录后回到当前页面
+            window.location.href = "/login?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+            throw new Error(body.message || "登录已过期");
+        }
+        if (body.code !== 0) {
+            throw new Error(body.message || "操作失败");
+        }
+        return body.data;
+    };
+
+    window.cmsToast = function (message, type) {
+        const container = document.getElementById("toastContainer");
+        if (!container) {
+            alert(message);
+            return;
+        }
+        const el = document.createElement("div");
+        el.className = "alert alert-" + (type || "info") + " alert-dismissible fade show shadow-sm";
+        el.setAttribute("role", "alert");
+        el.textContent = message;
+        const close = document.createElement("button");
+        close.type = "button";
+        close.className = "btn-close";
+        close.setAttribute("data-bs-dismiss", "alert");
+        close.setAttribute("aria-label", "关闭");
+        el.appendChild(close);
+        container.appendChild(el);
+        setTimeout(function () {
+            el.remove();
+        }, 5000);
+    };
+
+    window.cmsEscape = function (value) {
+        if (value === null || value === undefined) {
+            return "";
+        }
+        return String(value)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    };
+
+    window.cmsFormatDate = function (value) {
+        if (!value) {
+            return "";
+        }
+        return String(value).replace("T", " ").substring(0, 10);
+    };
+
+    window.cmsFormatDateTime = function (value) {
+        if (!value) {
+            return "";
+        }
+        return String(value).replace("T", " ").substring(0, 19);
+    };
+
+    /* ---------------- 发票表单：商品明细行 ---------------- */
+
+    window.addInvoiceItemRow = function () {
+        const tbody = document.getElementById("itemRows");
+        if (!tbody) {
+            return;
+        }
+        const tr = document.createElement("tr");
+        tr.innerHTML =
+            '<td><input type="text" class="form-control form-control-sm" name="itemTaxCategoryCode"></td>' +
+            '<td><input type="text" class="form-control form-control-sm" name="itemGoodsName"></td>' +
+            '<td><input type="text" class="form-control form-control-sm" name="itemSpecModel"></td>' +
+            '<td><input type="text" class="form-control form-control-sm" name="itemUnit" style="width:70px"></td>' +
+            '<td><input type="number" step="any" class="form-control form-control-sm" name="itemQuantity"></td>' +
+            '<td><input type="number" step="any" class="form-control form-control-sm" name="itemUnitPrice"></td>' +
+            '<td><input type="number" step="any" class="form-control form-control-sm" name="itemAmount"></td>' +
+            '<td><input type="text" class="form-control form-control-sm" name="itemTaxRate" style="width:70px"></td>' +
+            '<td><input type="number" step="any" class="form-control form-control-sm" name="itemTaxAmount"></td>' +
+            '<td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger" onclick="removeInvoiceItemRow(this)">删除</button></td>';
+        tbody.appendChild(tr);
+    };
+
+    window.removeInvoiceItemRow = function (btn) {
+        const tr = btn.closest("tr");
+        if (tr) {
+            tr.remove();
+        }
+    };
+
+    /* ---------------- 发票表单提交 ---------------- */
+
+    window.submitInvoiceForm = async function (event) {
+        event.preventDefault();
+        const form = event.target;
+        const formData = new FormData(form);
+
+        const payload = {
+            invoiceNo: formData.get("invoiceNo"),
+            invoiceCode: formData.get("invoiceCode") || null,
+            invoiceNumber: formData.get("invoiceNumber") || null,
+            sellerTaxNo: formData.get("sellerTaxNo") || null,
+            sellerName: formData.get("sellerName") || null,
+            buyerTaxNo: formData.get("buyerTaxNo") || null,
+            buyerName: formData.get("buyerName") || null,
+            invoiceDate: formData.get("invoiceDate") ? formData.get("invoiceDate") + ":00" : null,
+            amount: toNumberOrNull(formData.get("amount")),
+            taxAmount: toNumberOrNull(formData.get("taxAmount")),
+            totalAmount: toNumberOrNull(formData.get("totalAmount")),
+            invoiceSource: formData.get("invoiceSource") || null,
+            invoiceType: formData.get("invoiceType") || null,
+            invoiceStatus: formData.get("invoiceStatus") || null,
+            isPositive: formData.get("isPositive") === "true" ? true : (formData.get("isPositive") === "false" ? false : null),
+            riskLevel: formData.get("riskLevel") || null,
+            issuer: formData.get("issuer") || null,
+            remark: formData.get("remark") || null,
+            items: collectItems(form)
+        };
+
+        const id = form.dataset.invoiceId;
+        const url = id ? "/api/invoices/" + id : "/api/invoices";
+        const method = id ? "PUT" : "POST";
+
+        try {
+            const saved = await cmsRequest(url, {
+                method: method,
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify(payload)
+            });
+            window.location.href = "/invoices/" + saved.id;
+        } catch (e) {
+            cmsToast(e.message, "danger");
+        }
+    };
+
+    function collectItems(form) {
+        const rows = form.querySelectorAll("#itemRows tr");
+        const items = [];
+        rows.forEach(function (tr) {
+            const goodsName = tr.querySelector('[name="itemGoodsName"]').value.trim();
+            if (!goodsName) {
+                return;
+            }
+            items.push({
+                taxCategoryCode: tr.querySelector('[name="itemTaxCategoryCode"]').value || null,
+                goodsName: goodsName,
+                specModel: tr.querySelector('[name="itemSpecModel"]').value || null,
+                unit: tr.querySelector('[name="itemUnit"]').value || null,
+                quantity: toNumberOrNull(tr.querySelector('[name="itemQuantity"]').value),
+                unitPrice: toNumberOrNull(tr.querySelector('[name="itemUnitPrice"]').value),
+                amount: toNumberOrNull(tr.querySelector('[name="itemAmount"]').value),
+                taxRate: tr.querySelector('[name="itemTaxRate"]').value || null,
+                taxAmount: toNumberOrNull(tr.querySelector('[name="itemTaxAmount"]').value)
+            });
+        });
+        return items;
+    }
+
+    function toNumberOrNull(value) {
+        if (value === null || value === undefined || String(value).trim() === "") {
+            return null;
+        }
+        const n = Number(value);
+        return isNaN(n) ? null : n;
+    }
+
+    /* ---------------- 发票导入 ---------------- */
+
+    window.submitInvoiceImport = async function (event) {
+        event.preventDefault();
+        const form = event.target;
+        const fileInput = form.querySelector('input[type="file"]');
+        if (!fileInput.files.length) {
+            cmsToast("请选择 Excel 文件", "warning");
+            return;
+        }
+        const formData = new FormData();
+        formData.append("file", fileInput.files[0]);
+
+        const resultBox = document.getElementById("importResult");
+        resultBox.innerHTML = '<div class="text-muted">正在导入，请稍候…</div>';
+
+        try {
+            const result = await cmsRequest("/api/invoices/import", {method: "POST", body: formData});
+            resultBox.innerHTML = renderImportResult(result);
+        } catch (e) {
+            resultBox.innerHTML = '<div class="alert alert-danger mb-0">' + cmsEscape(e.message) + "</div>";
+        }
+    };
+
+    function renderImportResult(r) {
+        let html = '<div class="alert alert-success"><strong>导入完成</strong>　' +
+            "有效数据行 " + r.totalRows + "，成功 " + r.inserted + "，跳过 " + r.skipped +
+            "，失败 " + r.failed + "；商品明细成功 " + r.itemInserted + "，跳过 " + r.itemSkipped + "</div>";
+        if (r.errors && r.errors.length) {
+            html += '<div class="table-responsive"><table class="table table-sm table-bordered"><thead><tr>' +
+                "<th>Sheet</th><th>行号</th><th>数电发票号码</th><th>原因</th></tr></thead><tbody>";
+            r.errors.forEach(function (err) {
+                html += "<tr><td>" + cmsEscape(err.sheet) + "</td><td>" + err.row + "</td><td>" +
+                    cmsEscape(err.invoiceNo) + "</td><td>" + cmsEscape(err.reason) + "</td></tr>";
+            });
+            html += "</tbody></table></div>";
+        }
+        return html;
+    }
+
+    /* ---------------- 合同表单：上传解析 ---------------- */
+
+    window.parseContractFile = async function (input) {
+        if (!input.files.length) {
+            return;
+        }
+        const formData = new FormData();
+        formData.append("file", input.files[0]);
+
+        try {
+            const result = await cmsRequest("/api/contracts/parse", {method: "POST", body: formData});
+            fillContractForm(result);
+            if (result.warnings && result.warnings.length) {
+                cmsToast("解析完成，提示：" + result.warnings.join("；"), "warning");
+            } else {
+                cmsToast("解析完成，请核对表单内容", "success");
+            }
+        } catch (e) {
+            cmsToast("解析失败：" + e.message, "danger");
+        }
+    };
+
+    function fillContractForm(result) {
+        const setValue = function (id, value) {
+            const el = document.getElementById(id);
+            if (el && value !== null && value !== undefined && value !== "") {
+                el.value = value;
+            }
+        };
+        setValue("partyA", result.partyA);
+        setValue("partyB", result.partyB);
+        setValue("totalAmount", result.totalAmount);
+        setValue("contractDate", result.contractDate);
+    }
+
+    /* ---------------- 合同表单提交 ---------------- */
+
+    window.submitContractForm = async function (event) {
+        event.preventDefault();
+        const form = event.target;
+        const formData = new FormData(form);
+
+        const payload = {
+            partyA: formData.get("partyA"),
+            partyB: formData.get("partyB"),
+            totalAmount: toNumberOrNull(formData.get("totalAmount")),
+            contractDate: formData.get("contractDate") || null,
+            status: formData.get("status") || null
+        };
+
+        const id = form.dataset.contractId;
+        const url = id ? "/api/contracts/" + id : "/api/contracts";
+        const method = id ? "PUT" : "POST";
+
+        try {
+            const saved = await cmsRequest(url, {
+                method: method,
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify(payload)
+            });
+            window.location.href = "/contracts/" + saved.id;
+        } catch (e) {
+            cmsToast(e.message, "danger");
+        }
+    };
+
+    /* ---------------- 合同附件上传（按状态覆盖） ---------------- */
+
+    window.uploadAttachment = async function (contractId, status, input) {
+        if (!input.files.length) {
+            return;
+        }
+        const formData = new FormData();
+        formData.append("file", input.files[0]);
+        try {
+            await cmsRequest("/api/contracts/" + contractId + "/attachments/" + status, {
+                method: "POST",
+                body: formData
+            });
+            cmsToast("附件上传成功", "success");
+            window.location.reload();
+        } catch (e) {
+            cmsToast(e.message, "danger");
+            input.value = "";
+        }
+    };
+
+    window.deleteAttachment = async function (contractId, status) {
+        if (!confirm("确认删除该状态的附件？删除后不可恢复。")) {
+            return;
+        }
+        try {
+            await cmsRequest("/api/contracts/" + contractId + "/attachments/" + status, {method: "DELETE"});
+            cmsToast("附件已删除", "success");
+            window.location.reload();
+        } catch (e) {
+            cmsToast(e.message, "danger");
+        }
+    };
+
+    /* ---------------- 删除确认（发票 / 合同） ---------------- */
+
+    window.confirmDeleteInvoice = function (event, id) {
+        if (!confirm("确认删除该发票？删除后其商品明细一并删除，已关联的合同将自动解除关联。")) {
+            event.preventDefault();
+            return false;
+        }
+        return true;
+    };
+
+    window.confirmDeleteContract = function (event, id, invoiceNo) {
+        let msg = "确认删除该合同？删除后其所有状态的附件一并删除。";
+        if (invoiceNo) {
+            msg = "该合同已关联发票 " + invoiceNo + "，删除后将自动解除关联。\n" + msg;
+        }
+        if (!confirm(msg)) {
+            event.preventDefault();
+            return false;
+        }
+        return true;
+    };
+
+    /* ---------------- 关联合同弹窗 ---------------- */
+
+    window.openContractCandidates = function (invoiceId) {
+        const modal = document.getElementById("contractCandidateModal");
+        if (!modal) {
+            return;
+        }
+        modal.dataset.invoiceId = invoiceId;
+        loadContractCandidates(invoiceId, 1);
+        const bsModal = new bootstrap.Modal(modal);
+        bsModal.show();
+    };
+
+    window.loadContractCandidates = async function (invoiceId, page) {
+        const tbody = document.getElementById("candidateRows");
+        const pager = document.getElementById("candidatePager");
+        const params = new URLSearchParams();
+        params.set("page", String(page));
+        params.set("size", "10");
+        params.set("currentInvoiceId", String(invoiceId));
+
+        const fields = ["totalAmountMin", "totalAmountMax", "partyB", "partyA", "contractDateStart", "contractDateEnd"];
+        fields.forEach(function (f) {
+            const el = document.getElementById("cand_" + f);
+            if (el && el.value) {
+                params.set(f, el.value);
+            }
+        });
+
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">加载中…</td></tr>';
+        try {
+            const data = await cmsRequest("/api/invoices/contract-candidates?" + params.toString());
+            renderCandidates(data, invoiceId, page);
+        } catch (e) {
+            tbody.innerHTML = '<tr><td colspan="6" class="text-danger">' + cmsEscape(e.message) + "</td></tr>";
+        }
+    };
+
+    function renderCandidates(data, invoiceId, page) {
+        const tbody = document.getElementById("candidateRows");
+        const pager = document.getElementById("candidatePager");
+        const list = data.list || [];
+        if (!list.length) {
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">没有符合条件的合同</td></tr>';
+        } else {
+            let html = "";
+            list.forEach(function (c) {
+                const disabled = c.linked ? " disabled" : "";
+                const badge = c.linked
+                    ? '<span class="badge bg-secondary">已被其他发票关联</span>'
+                    : '<span class="badge bg-success">可选</span>';
+                html += "<tr>" +
+                    "<td>" + c.id + "</td>" +
+                    "<td>" + cmsEscape(c.partyA) + "</td>" +
+                    "<td>" + cmsEscape(c.partyB) + "</td>" +
+                    '<td class="amount">' + (c.totalAmount === null ? "" : c.totalAmount) + "</td>" +
+                    "<td>" + cmsEscape(c.contractDate) + "</td>" +
+                    "<td>" + badge + "</td>" +
+                    '<td><button type="button" class="btn btn-sm btn-primary"' + disabled +
+                    ' onclick="linkContract(' + invoiceId + "," + c.id + ')">选择</button></td>' +
+                    "</tr>";
+            });
+            tbody.innerHTML = html;
+        }
+
+        const totalPages = Math.max(1, Math.ceil((data.total || 0) / (data.size || 10)));
+        let pagerHtml = "";
+        for (let i = 1; i <= totalPages; i++) {
+            pagerHtml += '<li class="page-item' + (i === page ? " active" : "") +
+                '"><a class="page-link" href="#" onclick="loadContractCandidates(' + invoiceId + "," + i + ');return false;">' + i + "</a></li>";
+        }
+        pager.innerHTML = pagerHtml;
+    }
+
+    window.linkContract = async function (invoiceId, contractId) {
+        try {
+            await cmsRequest("/api/invoices/" + invoiceId + "/contract", {
+                method: "PUT",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({contractId: contractId})
+            });
+            window.location.reload();
+        } catch (e) {
+            cmsToast(e.message, "danger");
+        }
+    };
+
+    window.unlinkContract = async function (invoiceId) {
+        if (!confirm("确认解除该发票与合同的关联？")) {
+            return;
+        }
+        try {
+            await cmsRequest("/api/invoices/" + invoiceId + "/contract", {method: "DELETE"});
+            window.location.reload();
+        } catch (e) {
+            cmsToast(e.message, "danger");
+        }
+    };
+})();

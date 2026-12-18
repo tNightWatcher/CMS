@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head}"></head>
+<body class="auth-page">
+<div class="container d-flex align-items-center justify-content-center min-vh-100 py-4">
+    <div class="card auth-card shadow-sm" style="width: 100%; max-width: 420px;">
+        <div class="card-body p-4">
+            <div class="text-center mb-4">
+                <div class="auth-brand fw-bold mb-1">合同管理平台</div>
+                <div class="text-muted small">纸质合同存根管理系统</div>
+            </div>
+            <h1 class="h5 mb-3 text-center">账号登录</h1>
+            <div id="loginAlert" class="alert alert-danger d-none" role="alert"></div>
+            <form id="loginForm" onsubmit="return submitLogin(event)">
+                <div class="mb-3">
+                    <label class="form-label" for="username">账号</label>
+                    <input type="text" class="form-control" id="username" name="username"
+                           autocomplete="username" placeholder="请输入账号" required autofocus>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="password">密码</label>
+                    <input type="password" class="form-control" id="password" name="password"
+                           autocomplete="current-password" placeholder="请输入密码" required>
+                </div>
+                <input type="hidden" id="next" name="next" th:value="${next}">
+                <button type="submit" class="btn btn-primary w-100" id="loginBtn">登录</button>
+            </form>
+            <div class="text-center mt-3 small">
+                还没有账号？<a th:href="@{/register}">立即注册</a>
+            </div>
+        </div>
+    </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+<script>
+    async function submitLogin(event) {
+        event.preventDefault();
+        const alertBox = document.getElementById("loginAlert");
+        alertBox.classList.add("d-none");
+        const btn = document.getElementById("loginBtn");
+        btn.disabled = true;
+        try {
+            await cmsRequest("/api/auth/login", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({
+                    username: document.getElementById("username").value,
+                    password: document.getElementById("password").value
+                })
+            });
+            let next = document.getElementById("next").value;
+            if (!next || next.indexOf("//") === 0 || next.indexOf("/") !== 0) {
+                next = "/invoices";
+            }
+            window.location.href = next;
+        } catch (e) {
+            alertBox.textContent = e.message;
+            alertBox.classList.remove("d-none");
+            btn.disabled = false;
+        }
+        return false;
+    }
+</script>
+</body>
+</html>

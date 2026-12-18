@@ -1,0 +1,122 @@
+/* 合同管理平台 自定义样式（在 Bootstrap 5 之上做少量补充） */
+
+body {
+    background-color: #f5f6f8;
+    font-size: 14px;
+}
+
+.navbar-brand {
+    letter-spacing: 0.5px;
+}
+
+.page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+}
+
+.page-header h4 {
+    margin: 0;
+    font-weight: 600;
+}
+
+.table th {
+    white-space: nowrap;
+    font-weight: 600;
+    background-color: #f1f3f5;
+}
+
+.table td {
+    vertical-align: middle;
+}
+
+.amount {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.text-ellipsis {
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.form-label {
+    font-weight: 500;
+    margin-bottom: 0.25rem;
+}
+
+.filter-card {
+    background: #fff;
+    border: 1px solid #e3e6ea;
+    border-radius: 0.5rem;
+    padding: 1rem 1rem 0.25rem;
+    margin-bottom: 1rem;
+}
+
+.card {
+    border: 1px solid #e3e6ea;
+    border-radius: 0.5rem;
+}
+
+.required::after {
+    content: " *";
+    color: #dc3545;
+}
+
+.pagination .page-link {
+    cursor: pointer;
+}
+
+.empty-state {
+    padding: 2rem;
+    text-align: center;
+    color: #8a919a;
+}
+
+.attachment-slot {
+    border: 1px dashed #c9cfd6;
+    border-radius: 0.5rem;
+    padding: 0.75rem;
+    background: #fbfcfd;
+}
+
+.attachment-slot .slot-title {
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+}
+
+.cursor-pointer {
+    cursor: pointer;
+}
+
+/* 登录 / 注册页 */
+.auth-page {
+    background: linear-gradient(135deg, #f5f6f8 0%, #e9edf3 100%);
+}
+
+.auth-card {
+    border-radius: 0.75rem;
+}
+
+.auth-brand {
+    font-size: 1.35rem;
+    letter-spacing: 1px;
+    color: #212529;
+}
+
+/* 移动端适配 */
+@media (max-width: 767.98px) {
+    .page-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.5rem;
+    }
+
+    .table-responsive {
+        font-size: 13px;
+    }
+}

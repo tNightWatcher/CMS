@@ -1,0 +1,236 @@
+package com.xinyuan.cms;
+
+import com.xinyuan.cms.common.BusinessException;
+import com.xinyuan.cms.dto.ContractDTO;
+import com.xinyuan.cms.entity.Contract;
+import com.xinyuan.cms.entity.ContractAttachment;
+import com.xinyuan.cms.entity.Invoice;
+import com.xinyuan.cms.mapper.ContractAttachmentMapper;
+import com.xinyuan.cms.mapper.ContractMapper;
+import com.xinyuan.cms.mapper.InvoiceMapper;
+import com.xinyuan.cms.security.AuthContext;
+import com.xinyuan.cms.service.ContractService;
+import com.xinyuan.cms.storage.FileStorageService;
+import com.xinyuan.cms.storage.StorageRouter;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * 合同服务单元测试。
+ */
+@ExtendWith(MockitoExtension.class)
+class ContractServiceTest {
+
+    @Mock
+    private ContractMapper contractMapper;
+
+    @Mock
+    private ContractAttachmentMapper attachmentMapper;
+
+    @Mock
+    private InvoiceMapper invoiceMapper;
+
+    @Mock
+    private StorageRouter storageRouter;
+
+    @InjectMocks
+    private ContractService contractService;
+
+    private FileStorageService localStorage;
+
+    @BeforeEach
+    void setUp() {
+        localStorage = mock(FileStorageService.class);
+        org.mockito.Mockito.lenient().when(localStorage.type()).thenReturn("local");
+        AuthContext.set(new AuthContext.CurrentUser(100L, "alice", "Alice", "tok"));
+    }
+
+    @AfterEach
+    void tearDown() {
+        AuthContext.clear();
+    }
+
+    @Test
+    void create_shouldDefaultStatusToInitial() {
+        ContractDTO dto = new ContractDTO();
+        dto.setPartyA("甲方公司");
+        dto.setPartyB("乙方公司");
+        dto.setTotalAmount(new BigDecimal("100.00"));
+        dto.setContractDate(LocalDate.of(2026, 12, 20));
+
+        Contract saved = contractService.create(dto);
+
+        assertEquals("INITIAL", saved.getStatus());
+        assertEquals(100L, saved.getUserId());
+        verify(contractMapper).insert(any(Contract.class));
+    }
+
+    @Test
+    void create_shouldRejectMissingPartyA() {
+        ContractDTO dto = new ContractDTO();
+        dto.setPartyB("乙方公司");
+        dto.setTotalAmount(new BigDecimal("100.00"));
+        dto.setContractDate(LocalDate.of(2026, 12, 20));
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> contractService.create(dto));
+        assertEquals(40001, ex.getCode());
+        verify(contractMapper, never()).insert(any());
+    }
+
+    @Test
+    void delete_shouldUnbindInvoiceAndDeleteAttachments() {
+        Contract contract = new Contract();
+        contract.setId(3L);
+        contract.setInvoiceId(7L);
+        contract.setUserId(100L);
+        when(contractMapper.selectById(3L)).thenReturn(contract);
+
+        Invoice invoice = new Invoice();
+        invoice.setId(7L);
+        invoice.setInvoiceNo("NO-7");
+        when(invoiceMapper.selectById(7L)).thenReturn(invoice);
+
+        ContractAttachment att = new ContractAttachment();
+        att.setStorageType("local");
+        att.setStorageKey("contract/3/INITIAL_1.docx");
+        when(attachmentMapper.selectByContractId(3L)).thenReturn(java.util.List.of(att));
+        when(storageRouter.forType("local")).thenReturn(localStorage);
+
+        String unlinkedInvoiceNo = contractService.delete(3L);
+
+        assertEquals("NO-7", unlinkedInvoiceNo);
+        verify(invoiceMapper).unbindContract(7L);
+        verify(contractMapper).unbindInvoice(3L);
+        verify(localStorage).delete("contract/3/INITIAL_1.docx");
+        verify(attachmentMapper).deleteByContractId(3L);
+        verify(contractMapper).deleteById(3L);
+    }
+
+    @Test
+    void delete_shouldReturnNullWhenNoInvoiceLinked() {
+        Contract contract = new Contract();
+        contract.setId(3L);
+        contract.setUserId(100L);
+        when(contractMapper.selectById(3L)).thenReturn(contract);
+        when(attachmentMapper.selectByContractId(3L)).thenReturn(java.util.List.of());
+
+        String unlinkedInvoiceNo = contractService.delete(3L);
+
+        assertEquals(null, unlinkedInvoiceNo);
+        verify(invoiceMapper, never()).unbindContract(anyLong());
+    }
+
+    @Test
+    void uploadAttachment_shouldRejectIllegalStatus() {
+        Contract contract = new Contract();
+        contract.setId(3L);
+        contract.setUserId(100L);
+        when(contractMapper.selectById(3L)).thenReturn(contract);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> contractService.uploadAttachment(3L, "UNKNOWN", "a.docx", "application/msword",
+                        java.io.InputStream.nullInputStream(), 10L));
+        assertEquals(40001, ex.getCode());
+    }
+
+    @Test
+    void uploadAttachment_shouldOverwriteExistingRecordAndDeleteOldFile() throws Exception {
+        Contract contract = new Contract();
+        contract.setId(3L);
+        contract.setUserId(100L);
+        when(contractMapper.selectById(3L)).thenReturn(contract);
+        when(storageRouter.active()).thenReturn(localStorage);
+        when(localStorage.type()).thenReturn("local");
+
+        ContractAttachment existing = new ContractAttachment();
+        existing.setId(11L);
+        existing.setContractId(3L);
+        existing.setContractStatus("INITIAL");
+        existing.setStorageType("local");
+        existing.setStorageKey("contract/3/INITIAL_old.docx");
+        when(attachmentMapper.selectByContractAndStatus(3L, "INITIAL")).thenReturn(existing);
+        when(storageRouter.forType("local")).thenReturn(localStorage);
+        when(attachmentMapper.selectByContractAndStatus(3L, "INITIAL")).thenReturn(existing);
+
+        contractService.uploadAttachment(3L, "INITIAL", "new.docx", "application/msword",
+                java.io.InputStream.nullInputStream(), 100L);
+
+        verify(localStorage).delete("contract/3/INITIAL_old.docx");
+        verify(attachmentMapper).update(any(ContractAttachment.class));
+        verify(attachmentMapper, never()).insert(any());
+    }
+
+    @Test
+    void update_shouldAllowStatusRollback() {
+        Contract existing = new Contract();
+        existing.setId(3L);
+        existing.setStatus("BOTH_SEALED");
+        existing.setPartyA("甲方");
+        existing.setPartyB("乙方");
+        existing.setUserId(100L);
+        when(contractMapper.selectById(3L)).thenReturn(existing);
+
+        ContractDTO dto = new ContractDTO();
+        dto.setStatus("INITIAL");
+
+        Contract updated = contractService.update(3L, dto);
+
+        assertEquals("INITIAL", updated.getStatus());
+        verify(contractMapper).update(existing);
+    }
+
+    @Test
+    void getById_shouldHideOtherUsersContract() {
+        Contract other = new Contract();
+        other.setId(3L);
+        other.setUserId(999L);
+        when(contractMapper.selectById(3L)).thenReturn(other);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> contractService.getById(3L));
+        assertEquals(40401, ex.getCode());
+    }
+
+    @Test
+    void page_shouldForceCurrentUserIdIntoQuery() {
+        ContractMapper.ContractQuery query = new ContractMapper.ContractQuery();
+        when(contractMapper.count(any(ContractMapper.ContractQuery.class))).thenReturn(0L);
+        when(contractMapper.selectPage(any(ContractMapper.ContractQuery.class), anyInt(), anyInt()))
+                .thenReturn(java.util.List.of());
+
+        contractService.page(query, 1, 20);
+
+        assertEquals(100L, query.getUserId());
+        verify(contractMapper).count(argThat(q -> Long.valueOf(100L).equals(q.getUserId())));
+    }
+
+    @Test
+    void getAttachment_shouldRejectOtherUsersContract() {
+        Contract other = new Contract();
+        other.setId(3L);
+        other.setUserId(999L);
+        when(contractMapper.selectById(3L)).thenReturn(other);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> contractService.getAttachment(3L, "INITIAL"));
+        assertEquals(40401, ex.getCode());
+    }
+}

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head}"></head>
+<body>
+<nav th:replace="~{fragments/common :: navbar('contracts')}"></nav>
+
+<div class="container-fluid px-4">
+    <div class="page-header">
+        <h4>合同管理</h4>
+        <a class="btn btn-primary" th:href="@{/contracts/new}">新增合同</a>
+    </div>
+
+    <!-- 筛选 -->
+    <form class="filter-card" method="get" th:action="@{/contracts}">
+        <div class="row g-2">
+            <div class="col-12 col-md-3 col-lg-2">
+                <label class="form-label small">甲方</label>
+                <input type="text" class="form-control form-control-sm" name="partyA" th:value="${partyA}">
+            </div>
+            <div class="col-12 col-md-3 col-lg-2">
+                <label class="form-label small">乙方</label>
+                <input type="text" class="form-control form-control-sm" name="partyB" th:value="${partyB}">
+            </div>
+            <div class="col-6 col-md-3 col-lg-2">
+                <label class="form-label small">合同总金额下限</label>
+                <input type="number" step="0.01" class="form-control form-control-sm" name="totalAmountMin" th:value="${totalAmountMin}">
+            </div>
+            <div class="col-6 col-md-3 col-lg-2">
+                <label class="form-label small">合同总金额上限</label>
+                <input type="number" step="0.01" class="form-control form-control-sm" name="totalAmountMax" th:value="${totalAmountMax}">
+            </div>
+            <div class="col-6 col-md-3 col-lg-2">
+                <label class="form-label small">合同日期起</label>
+                <input type="date" class="form-control form-control-sm" name="contractDateStart" th:value="${contractDateStart}">
+            </div>
+            <div class="col-6 col-md-3 col-lg-2">
+                <label class="form-label small">合同日期止</label>
+                <input type="date" class="form-control form-control-sm" name="contractDateEnd" th:value="${contractDateEnd}">
+            </div>
+            <div class="col-6 col-md-3 col-lg-2">
+                <label class="form-label small">合同状态</label>
+                <select class="form-select form-select-sm" name="status">
+                    <option value="">全部</option>
+                    <option th:each="s : ${statuses}" th:value="${s.name()}" th:text="${s.label}"
+                            th:selected="${status == s.name()}">状态</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-3 col-lg-4 d-flex align-items-end gap-2 pb-2">
+                <button type="submit" class="btn btn-primary btn-sm">查询</button>
+                <a class="btn btn-outline-secondary btn-sm" th:href="@{/contracts}">重置</a>
+            </div>
+        </div>
+    </form>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover table-sm mb-0 align-middle">
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>甲方</th>
+                    <th>乙方</th>
+                    <th class="text-end">合同总金额</th>
+                    <th>合同日期</th>
+                    <th>合同状态</th>
+                    <th>关联发票</th>
+                    <th>创建日期</th>
+                    <th class="text-center">操作</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${page.list.isEmpty()}">
+                    <td colspan="9" class="empty-state">暂无合同数据</td>
+                </tr>
+                <tr th:each="c : ${page.list}">
+                    <td th:text="${c.id}">1</td>
+                    <td class="text-ellipsis"><a th:href="@{/contracts/{id}(id=${c.id})}" th:text="${c.partyA}">甲方</a></td>
+                    <td class="text-ellipsis" th:text="${c.partyB}">乙方</td>
+                    <td class="amount" th:text="${c.totalAmount}">0.00</td>
+                    <td th:text="${c.contractDate}">2026-12-20</td>
+                    <td>
+                        <span class="badge bg-info text-dark" th:text="${c.status == 'INITIAL'} ? '初始状态' : (${c.status == 'ONE_SEALED'} ? '单方盖章' : '双方盖章')">状态</span>
+                    </td>
+                    <td>
+                        <span th:if="${c.invoiceId != null}" class="badge bg-success">已关联</span>
+                        <span th:if="${c.invoiceId == null}" class="badge bg-secondary">未关联</span>
+                    </td>
+                    <td th:text="${c.createTime}">-</td>
+                    <td class="text-center text-nowrap">
+                        <a class="btn btn-sm btn-outline-secondary" th:href="@{/contracts/{id}(id=${c.id})}">详情</a>
+                        <a class="btn btn-sm btn-outline-primary" th:href="@{/contracts/{id}/edit(id=${c.id})}">编辑</a>
+                        <form class="d-inline" method="post" th:action="@{/contracts/{id}/delete(id=${c.id})}"
+                              onsubmit="return confirmDeleteContract(event)">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">删除</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="card-footer d-flex justify-content-between align-items-center">
+            <span class="text-muted small">共 <span th:text="${page.total}">0</span> 条，第 <span th:text="${page.page}">1</span> / <span th:text="${totalPages}">1</span> 页</span>
+            <nav>
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item" th:classappend="${page.page <= 1} ? 'disabled' : ''">
+                        <a class="page-link" th:href="@{/contracts(page=${page.page - 1}, size=${page.size}, partyA=${partyA}, partyB=${partyB}, totalAmountMin=${totalAmountMin}, totalAmountMax=${totalAmountMax}, contractDateStart=${contractDateStart}, contractDateEnd=${contractDateEnd}, status=${status})}">上一页</a>
+                    </li>
+                    <li class="page-item" th:classappend="${page.page >= totalPages} ? 'disabled' : ''">
+                        <a class="page-link" th:href="@{/contracts(page=${page.page + 1}, size=${page.size}, partyA=${partyA}, partyB=${partyB}, totalAmountMin=${totalAmountMin}, totalAmountMax=${totalAmountMax}, contractDateStart=${contractDateStart}, contractDateEnd=${contractDateEnd}, status=${status})}">下一页</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+<div id="toastContainer" class="position-fixed top-0 end-0 p-3" style="z-index:1080; max-width:360px;"></div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

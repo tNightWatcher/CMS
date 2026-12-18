@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head}"></head>
+<body>
+<nav th:replace="~{fragments/common :: navbar('contracts')}"></nav>
+
+<div class="container-fluid px-4">
+    <div class="page-header">
+        <h4>合同详情</h4>
+        <div class="d-flex gap-2">
+            <a class="btn btn-outline-secondary" th:href="@{/contracts}">返回列表</a>
+            <a class="btn btn-outline-primary" th:href="@{/contracts/{id}/edit(id=${contract.id})}">编辑</a>
+            <form method="post" th:action="@{/contracts/{id}/delete(id=${contract.id})}"
+                  onsubmit="return confirmDeleteContract(event)">
+                <button type="submit" class="btn btn-outline-danger">删除</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">合同信息</div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-12 col-md-4"><div class="text-muted small">合同 ID</div><div th:text="${contract.id}">-</div></div>
+                <div class="col-12 col-md-4"><div class="text-muted small">甲方</div><div th:text="${contract.partyA}">-</div></div>
+                <div class="col-12 col-md-4"><div class="text-muted small">乙方</div><div th:text="${contract.partyB}">-</div></div>
+                <div class="col-6 col-md-4"><div class="text-muted small">合同总金额</div><div class="amount fw-semibold" th:text="${contract.totalAmount}">-</div></div>
+                <div class="col-6 col-md-4"><div class="text-muted small">合同日期</div><div th:text="${contract.contractDate}">-</div></div>
+                <div class="col-6 col-md-4"><div class="text-muted small">合同状态</div><div th:text="${statusLabel}">-</div></div>
+                <div class="col-6 col-md-4"><div class="text-muted small">创建日期</div><div th:text="${contract.createTime}">-</div></div>
+                <div class="col-6 col-md-4"><div class="text-muted small">更新时间</div><div th:text="${contract.updateTime}">-</div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 各状态附件 -->
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">合同附件（每个状态至多一个，重复上传覆盖）</div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-12 col-lg-4" th:each="s : ${statuses}"
+                     th:with="statusName=${s.name()}, slotAtts=${contract.attachments == null ? T(java.util.Collections).emptyList() : contract.attachments}">
+                    <div class="attachment-slot h-100">
+                        <div class="slot-title" th:text="${s.label}">状态</div>
+                        <div class="mb-2 small text-muted">
+                            仅支持 doc/docx/pdf 及常见图片，大小 ≤ 3M
+                        </div>
+
+                        <!-- 已有附件 -->
+                        <div th:each="att : ${slotAtts}"
+                             th:if="${att.contractStatus == statusName}" class="mb-2">
+                            <div class="small mb-1">
+                                <span th:text="${att.originalName}">文件名</span>
+                            </div>
+                            <div class="d-flex flex-wrap gap-1">
+                                <a class="btn btn-sm btn-outline-primary" target="_blank"
+                                   th:href="@{/api/contracts/{id}/attachments/{st}(id=${contract.id}, st=${statusName})}">预览</a>
+                                <a class="btn btn-sm btn-outline-secondary"
+                                   th:href="@{/api/contracts/{id}/attachments/{st}(id=${contract.id}, st=${statusName}, download=true)}">下载</a>
+                                <button type="button" class="btn btn-sm btn-outline-danger"
+                                        th:onclick="deleteAttachment([[${contract.id}]], [[${statusName}]])">删除</button>
+                            </div>
+                        </div>
+                        <div th:if="${slotAtts.isEmpty()}">
+                            <span class="text-muted small">暂无附件</span>
+                        </div>
+                        <div th:if="${!slotAtts.isEmpty()}"
+                             th:with="matched=${slotAtts.stream().filter(a -&gt; a.contractStatus == statusName).toList()}">
+                            <div th:if="${matched.isEmpty()}">
+                                <span class="text-muted small">暂无附件</span>
+                            </div>
+                        </div>
+
+                        <div class="mt-2">
+                            <input type="file" class="form-control form-control-sm"
+                                   accept=".doc,.docx,.pdf,.jpg,.jpeg,.png,.gif,.bmp,.webp"
+                                   th:onchange="uploadAttachment([[${contract.id}]], [[${statusName}]], this)">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 关联发票 -->
+    <div class="card mb-4">
+        <div class="card-header fw-semibold">关联发票</div>
+        <div class="card-body">
+            <div th:if="${contract.invoice == null}" class="text-muted">未关联发票</div>
+            <div th:if="${contract.invoice != null}">
+                <div class="row g-3">
+                    <div class="col-6 col-md-3"><div class="text-muted small">数电发票号码</div>
+                        <a th:href="@{/invoices/{id}(id=${contract.invoice.id})}" th:text="${contract.invoice.invoiceNo}">-</a></div>
+                    <div class="col-12 col-md-3"><div class="text-muted small">购买方名称</div><div th:text="${contract.invoice.buyerName} ?: '-'">-</div></div>
+                    <div class="col-6 col-md-3"><div class="text-muted small">价税合计</div><div class="amount" th:text="${contract.invoice.totalAmount}">-</div></div>
+                    <div class="col-6 col-md-3"><div class="text-muted small">开票日期</div><div th:text="${contract.invoice.invoiceDate}">-</div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="toastContainer" class="position-fixed top-0 end-0 p-3" style="z-index:1080; max-width:360px;"></div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

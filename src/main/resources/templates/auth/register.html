@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head}"></head>
+<body class="auth-page">
+<div class="container d-flex align-items-center justify-content-center min-vh-100 py-4">
+    <div class="card auth-card shadow-sm" style="width: 100%; max-width: 420px;">
+        <div class="card-body p-4">
+            <div class="text-center mb-4">
+                <div class="auth-brand fw-bold mb-1">合同管理平台</div>
+                <div class="text-muted small">纸质合同存根管理系统</div>
+            </div>
+            <h1 class="h5 mb-3 text-center">注册账号</h1>
+            <div id="registerAlert" class="alert alert-danger d-none" role="alert"></div>
+            <div id="registerSuccess" class="alert alert-success d-none" role="alert"></div>
+            <form id="registerForm" onsubmit="return submitRegister(event)">
+                <div class="mb-3">
+                    <label class="form-label" for="username">账号</label>
+                    <input type="text" class="form-control" id="username" name="username"
+                           autocomplete="username" placeholder="3~32 位字母、数字或下划线" required autofocus>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="nickname">昵称（可选）</label>
+                    <input type="text" class="form-control" id="nickname" name="nickname"
+                           autocomplete="nickname" placeholder="显示在页面右上角">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="password">密码</label>
+                    <input type="password" class="form-control" id="password" name="password"
+                           autocomplete="new-password" placeholder="6~64 位" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="confirmPassword">确认密码</label>
+                    <input type="password" class="form-control" id="confirmPassword" name="confirmPassword"
+                           autocomplete="new-password" placeholder="再次输入密码" required>
+                </div>
+                <button type="submit" class="btn btn-primary w-100" id="registerBtn">注册</button>
+            </form>
+            <div class="text-center mt-3 small">
+                已有账号？<a th:href="@{/login}">返回登录</a>
+            </div>
+        </div>
+    </div>
+</div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+<script>
+    async function submitRegister(event) {
+        event.preventDefault();
+        const alertBox = document.getElementById("registerAlert");
+        const successBox = document.getElementById("registerSuccess");
+        alertBox.classList.add("d-none");
+        successBox.classList.add("d-none");
+
+        const username = document.getElementById("username").value.trim();
+        const nickname = document.getElementById("nickname").value.trim();
+        const password = document.getElementById("password").value;
+        const confirmPassword = document.getElementById("confirmPassword").value;
+
+        if (!username) {
+            showAlert(alertBox, "账号不能为空");
+            return false;
+        }
+        if (password.length < 6) {
+            showAlert(alertBox, "密码长度需为 6~64 位");
+            return false;
+        }
+        if (password !== confirmPassword) {
+            showAlert(alertBox, "两次输入的密码不一致");
+            return false;
+        }
+
+        const btn = document.getElementById("registerBtn");
+        btn.disabled = true;
+        try {
+            await cmsRequest("/api/auth/register", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({username: username, password: password, nickname: nickname || null})
+            });
+            successBox.textContent = "注册成功，即将跳转到登录页…";
+            successBox.classList.remove("d-none");
+            setTimeout(function () {
+                window.location.href = "/login";
+            }, 800);
+        } catch (e) {
+            showAlert(alertBox, e.message);
+            btn.disabled = false;
+        }
+        return false;
+    }
+
+    function showAlert(box, message) {
+        box.textContent = message;
+        box.classList.remove("d-none");
+    }
+</script>
+</body>
+</html>
