@@ -16,6 +16,8 @@ import com.xinyuan.cms.security.CurrentUser;
 import com.xinyuan.cms.vo.ContractCandidateVO;
 import com.xinyuan.cms.vo.ContractDetailVO;
 import com.xinyuan.cms.vo.InvoiceDetailVO;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +31,8 @@ import java.util.List;
  */
 @Service
 public class InvoiceService {
+
+    private static final Logger log = LoggerFactory.getLogger(InvoiceService.class);
 
     private final InvoiceMapper invoiceMapper;
     private final InvoiceItemMapper invoiceItemMapper;
@@ -132,6 +136,7 @@ public class InvoiceService {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "数电发票号码不能为空");
         }
         if (invoiceMapper.countByInvoiceNo(invoiceNo) > 0) {
+            log.warn("新增发票失败：数电发票号码已存在, invoiceNo={}", invoiceNo);
             throw new BusinessException(ErrorCode.INVOICE_NO_DUPLICATE, "数电发票号码已存在: " + invoiceNo);
         }
         Invoice invoice = new Invoice();
@@ -140,6 +145,7 @@ public class InvoiceService {
         invoice.setUserId(CurrentUser.requireUserId());
         invoiceMapper.insert(invoice);
         saveItems(invoice.getId(), invoiceNo, dto.getItems());
+        log.info("新增发票成功, invoiceId={}, invoiceNo={}", invoice.getId(), invoiceNo);
         return invoice;
     }
 
@@ -151,6 +157,7 @@ public class InvoiceService {
         Invoice existing = getById(id);
         String newNo = dto.getInvoiceNo() == null ? null : dto.getInvoiceNo().trim();
         if (newNo != null && !newNo.isEmpty() && !newNo.equals(existing.getInvoiceNo())) {
+            log.warn("编辑发票失败：数电发票号码不可修改, invoiceId={}", id);
             throw new BusinessException(ErrorCode.INVOICE_NO_IMMUTABLE, "数电发票号码不可修改");
         }
         applyDto(existing, dto);
@@ -158,6 +165,7 @@ public class InvoiceService {
         // 商品明细整体替换
         invoiceItemMapper.deleteByInvoiceId(id);
         saveItems(id, existing.getInvoiceNo(), dto.getItems());
+        log.info("编辑发票成功, invoiceId={}, invoiceNo={}", id, existing.getInvoiceNo());
         return existing;
     }
 
@@ -172,6 +180,7 @@ public class InvoiceService {
         }
         invoiceItemMapper.deleteByInvoiceId(id);
         invoiceMapper.deleteById(id);
+        log.info("删除发票成功, invoiceId={}, invoiceNo={}", id, invoice.getInvoiceNo());
     }
 
     /**
@@ -193,6 +202,7 @@ public class InvoiceService {
             throw new BusinessException(ErrorCode.NOT_FOUND, "合同不存在: " + contractId);
         }
         if (contract.getInvoiceId() != null && !contract.getInvoiceId().equals(invoiceId)) {
+            log.warn("关联合同失败：合同已被其他发票关联, invoiceId={}, contractId={}", invoiceId, contractId);
             throw new BusinessException(ErrorCode.CONTRACT_ALREADY_LINKED, "该合同已被其他发票关联");
         }
         // 解除当前发票旧的关联
@@ -201,6 +211,7 @@ public class InvoiceService {
         }
         invoiceMapper.bindContract(invoiceId, contractId);
         contractMapper.bindInvoice(contractId, invoiceId);
+        log.info("发票关联合同成功, invoiceId={}, contractId={}", invoiceId, contractId);
     }
 
     /**
@@ -213,6 +224,7 @@ public class InvoiceService {
             contractMapper.unbindInvoice(invoice.getContractId());
         }
         invoiceMapper.unbindContract(invoiceId);
+        log.info("发票取消关联合同成功, invoiceId={}", invoiceId);
     }
 
     /**

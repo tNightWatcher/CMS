@@ -7,6 +7,8 @@ import com.xinyuan.cms.dto.RegisterDTO;
 import com.xinyuan.cms.entity.User;
 import com.xinyuan.cms.mapper.UserMapper;
 import com.xinyuan.cms.vo.UserVO;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -25,6 +27,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @Service
 public class AuthService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     /** 会话令牌有效期（毫秒），默认 12 小时；可通过 app.auth.token-ttl-millis 配置 */
     private final long tokenTtlMillis;
@@ -58,6 +62,7 @@ public class AuthService {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "密码长度需为 6~64 位");
         }
         if (userMapper.countByUsername(username) > 0) {
+            log.warn("注册失败：账号已存在, username={}", username);
             throw new BusinessException(ErrorCode.USERNAME_DUPLICATE, "账号已存在");
         }
 
@@ -68,6 +73,7 @@ public class AuthService {
         user.setNickname(nickname == null || nickname.isEmpty() ? null : nickname);
         user.setStatus(1);
         userMapper.insert(user);
+        log.info("用户注册成功, userId={}, username={}", user.getId(), username);
         return toVO(user);
     }
 
@@ -81,13 +87,16 @@ public class AuthService {
         String username = dto.getUsername() == null ? null : dto.getUsername().trim();
         String password = dto.getPassword();
         if (username == null || username.isBlank() || password == null || password.isBlank()) {
+            log.warn("登录失败：账号或密码为空");
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "账号或密码错误");
         }
         User user = userMapper.selectByUsername(username);
         if (user == null || !passwordEncoder.matches(password, user.getPasswordHash())) {
+            log.warn("登录失败：账号不存在或密码错误, username={}", username);
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "账号或密码错误");
         }
         if (user.getStatus() != null && user.getStatus() == 0) {
+            log.warn("登录失败：账号已被禁用, username={}", username);
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "账号已被禁用");
         }
         userMapper.updateLastLoginTime(user.getId());
@@ -95,6 +104,7 @@ public class AuthService {
 
         String token = generateToken();
         sessions.put(token, new Session(user.getId(), System.currentTimeMillis() + tokenTtlMillis));
+        log.info("用户登录成功, userId={}, username={}", user.getId(), username);
         return new LoginResult(token, toVO(user));
     }
 
@@ -128,6 +138,7 @@ public class AuthService {
         if (token != null) {
             sessions.remove(token);
         }
+        log.info("用户退出登录");
     }
 
     public UserVO toVO(User user) {

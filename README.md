@@ -131,6 +131,44 @@ PowerShell 配置示例（`User` 级别）：
 - **Thymeleaf**：`cache=false`（开发期）、编码 UTF-8
 - **上传限制**：Spring 层 20MB / 30MB 兜底；附件业务层限制 3M（`app.attachment.max-size-bytes=3145728`）
 - **存储开关**：`app.storage.type=local|oss`，新上传走当前开关；读取历史附件按其记录的 `storage_type`
+- **日志**：Logback（Spring Boot 4.2 默认），配置文件 `src/main/resources/logback-spring.xml`
+
+## 日志配置
+
+项目使用 Spring Boot 4.2 默认的 Logback（`spring-boot-starter-logging`），业务代码通过 SLF4J API 打日志。
+
+- **配置文件**：`cms/src/main/resources/logback-spring.xml`
+- **输出目的地**：控制台 + 滚动文件 `logs/cms.log`（按天滚动，单文件 100MB 上限，保留 30 天，总大小上限 2GB；`logs/` 已加入 `.gitignore`）
+- **格式**：`yyyy-MM-dd HH:mm:ss.SSS [线程] 级别 logger - 消息`
+- **异步写入**：文件输出通过 `AsyncAppender` 包装，`neverBlock=true`，不阻塞业务线程
+
+日志级别约定：
+
+| 范围 | 级别 | 说明 |
+| --- | --- | --- |
+| 根 logger | `INFO` | 兜底 |
+| `com.xinyuan.cms` | `INFO` | 业务主级别：登录/注册/退出、发票增删改、导入结果、合同增删改、附件上传/删除 |
+| `org.springframework`、`org.mybatis`、`com.zaxxer.hikari`、`org.apache.catalina`、`org.apache.poi`、`com.aliyun` | `WARN` | 第三方库只保留关键日志 |
+| `com.xinyuan.cms.mapper` | 不开 | 生产**不要**开 DEBUG（会打印 SQL 参数）；开发期可临时打开 |
+| `org.springframework.boot` | 非 `prod` profile 下 `DEBUG` | 启动阶段输出 Tomcat 端口、条件评估等；`prod` 环境自动关闭 |
+
+级别语义：
+
+- `ERROR`：失败且需关注（未捕获异常、文件解析/存储异常，带堆栈）
+- `WARN`：业务拒绝或可自愈异常（账号密码错误、发票号重复、附件类型/大小超限、合同已被关联等）
+- `INFO`：关键业务节点（操作成功）
+- `DEBUG` / `TRACE`：生产关闭
+
+敏感信息（密码、token、`cms_token` Cookie）不写入日志。
+
+覆盖级别示例（不改 XML，通过环境变量或 `application.properties`）：
+
+```properties
+logging.level.com.xinyuan.cms=DEBUG
+logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
+```
+
+> 级别已集中声明在 `application.properties` 的「日志级别」区块，修改该处即可生效；`logback-spring.xml` 中的级别仅作兜底。
 
 ## 接口速览
 

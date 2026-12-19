@@ -14,6 +14,8 @@ import com.xinyuan.cms.service.ContractParseService;
 import com.xinyuan.cms.service.ContractService;
 import com.xinyuan.cms.vo.ContractDetailVO;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
@@ -48,6 +50,8 @@ import java.util.Set;
 @RestController
 @RequestMapping("/api/contracts")
 public class ContractApiController {
+
+    private static final Logger log = LoggerFactory.getLogger(ContractApiController.class);
 
     /** 附件类型白名单：仅文档与图片，不含 xls/xlsx */
     private static final Set<String> ALLOWED_ATTACHMENT_EXT =
@@ -162,11 +166,14 @@ public class ContractApiController {
         String originalName = file.getOriginalFilename();
         String ext = extensionOf(originalName);
         if (!ALLOWED_ATTACHMENT_EXT.contains(ext)) {
+            log.warn("附件上传失败：类型不允许, contractId={}, status={}, filename={}", id, status, originalName);
             throw new BusinessException(ErrorCode.ATTACHMENT_TYPE_NOT_ALLOWED,
                     "附件类型不允许，仅支持 doc/docx/pdf 及常见图片格式");
         }
         long maxBytes = environment.getProperty("app.attachment.max-size-bytes", Long.class, 3145728L);
         if (file.getSize() > maxBytes) {
+            log.warn("附件上传失败：大小超限, contractId={}, status={}, size={}, maxBytes={}",
+                    id, status, file.getSize(), maxBytes);
             throw new BusinessException(ErrorCode.ATTACHMENT_TOO_LARGE, "附件大小不能超过 3M");
         }
         String contentType = CONTENT_TYPES.getOrDefault(ext, file.getContentType());
@@ -177,6 +184,7 @@ public class ContractApiController {
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
+            log.error("附件保存失败, contractId={}, status={}, filename={}", id, status, originalName, e);
             throw new BusinessException(ErrorCode.STORAGE_ERROR, "附件保存失败: " + e.getMessage());
         }
     }

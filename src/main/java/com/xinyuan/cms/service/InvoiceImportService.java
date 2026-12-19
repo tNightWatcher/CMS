@@ -15,6 +15,8 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -45,6 +47,8 @@ import java.util.Set;
 @Service
 public class InvoiceImportService {
 
+    private static final Logger log = LoggerFactory.getLogger(InvoiceImportService.class);
+
     private static final String SHEET_INVOICE = "发票基础信息";
     private static final String SHEET_ITEM = "信息汇总表";
     private static final int BATCH_SIZE = 1000;
@@ -60,11 +64,13 @@ public class InvoiceImportService {
     @Transactional
     public ImportResultVO importFile(MultipartFile file) {
         if (file == null || file.isEmpty()) {
+            log.warn("导入发票失败：未选择文件");
             throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择要导入的文件");
         }
         String filename = file.getOriginalFilename();
         String lower = filename == null ? "" : filename.toLowerCase();
         if (!lower.endsWith(".xls") && !lower.endsWith(".xlsx")) {
+            log.warn("导入发票失败：文件类型不支持, filename={}", filename);
             throw new BusinessException(ErrorCode.BAD_REQUEST, "仅支持 .xls / .xlsx 文件");
         }
 
@@ -83,10 +89,13 @@ public class InvoiceImportService {
             if (itemSheet != null) {
                 importItems(itemSheet, importedInvoices, result);
             }
+            log.info("发票批量导入完成, filename={}, totalRows={}, inserted={}, skipped={}, failed={}",
+                    filename, result.getTotalRows(), result.getInserted(), result.getSkipped(), result.getFailed());
             return result;
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
+            log.error("发票批量导入失败：Excel 解析异常, filename={}", filename, e);
             throw new BusinessException(ErrorCode.FILE_PARSE_FAILED, "Excel 解析失败: " + e.getMessage());
         }
     }

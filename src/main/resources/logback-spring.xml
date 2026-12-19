@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  CMS 全局日志配置（Logback，Spring Boot 4.2 默认日志框架）
+
+  级别约定：
+  - 根 logger：INFO
+  - 业务包 com.xinyuan.cms：INFO（关键业务节点用 INFO，业务拒绝/可自愈异常用 WARN）
+  - 第三方库：WARN（仅保留关键启动日志）
+  - MyBatis Mapper：生产不要开 DEBUG（会打印 SQL 参数，可能含敏感数据），
+    开发期可临时打开：logging.level.com.xinyuan.cms.mapper=DEBUG
+  - 启动阶段：DEBUG（打印 Tomcat 端口、条件评估等），进入运行期后 INFO
+-->
+<configuration>
+
+    <property name="LOG_HOME" value="${LOG_PATH:-logs}"/>
+    <property name="APP_NAME" value="cms"/>
+    <property name="LOG_PATTERN"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{40} - %msg%n"/>
+
+    <!-- ==================== Appender：控制台 ==================== -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!-- ==================== Appender：滚动文件（按天） ==================== -->
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_HOME}/${APP_NAME}.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_HOME}/${APP_NAME}-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <maxFileSize>100MB</maxFileSize>
+            <maxHistory>30</maxHistory>
+            <totalSizeCap>2GB</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!-- ==================== 异步包装（可选：降低日志 IO 对业务线程的影响） ==================== -->
+    <appender name="ASYNC_FILE" class="ch.qos.logback.classic.AsyncAppender">
+        <queueSize>1024</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <neverBlock>true</neverBlock>
+        <appender-ref ref="FILE"/>
+    </appender>
+
+    <!-- ==================== Logger 分级 ==================== -->
+    <!-- 说明：级别可由 application.properties 的 logging.level.* 覆盖，
+         下面的默认值与 application.properties 保持一致，仅作兜底。
+         第三方库压到 WARN -->
+    <logger name="org.springframework" level="WARN"/>
+    <logger name="org.mybatis" level="WARN"/>
+    <logger name="com.zaxxer.hikari" level="WARN"/>
+    <logger name="org.apache.catalina" level="WARN"/>
+    <logger name="org.apache.poi" level="WARN"/>
+    <logger name="com.aliyun" level="WARN"/>
+
+    <!-- 业务包：INFO -->
+    <logger name="com.xinyuan.cms" level="INFO"/>
+
+    <!-- Mapper：默认 WARN；开发期可在 application.properties 改为 DEBUG（会打印 SQL 参数） -->
+    <logger name="com.xinyuan.cms.mapper" level="WARN"/>
+
+    <!-- 根 logger -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="ASYNC_FILE"/>
+    </root>
+
+    <!-- 启动阶段 DEBUG（打印 Tomcat 端口、条件评估等），进入运行期后按上面的 INFO 输出；
+         prod 环境下自动关闭 -->
+    <springProfile name="!prod">
+        <logger name="org.springframework.boot" level="DEBUG"/>
+    </springProfile>
+
+</configuration>

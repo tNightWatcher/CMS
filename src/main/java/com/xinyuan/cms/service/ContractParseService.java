@@ -10,6 +10,8 @@ import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.apache.poi.xwpf.usermodel.XWPFTable;
 import org.apache.poi.xwpf.usermodel.XWPFTableCell;
 import org.apache.poi.xwpf.usermodel.XWPFTableRow;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -27,16 +29,20 @@ import java.util.regex.Pattern;
 @Service
 public class ContractParseService {
 
+    private static final Logger log = LoggerFactory.getLogger(ContractParseService.class);
+
     private static final Pattern DATE_PATTERN = Pattern.compile("(\\d{4})\\s*年\\s*(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日");
     private static final Pattern MONEY_PATTERN = Pattern.compile("[-+]?[0-9][0-9,]*\\.?[0-9]*");
 
     public ContractParseVO parse(MultipartFile file) {
         if (file == null || file.isEmpty()) {
+            log.warn("解析合同失败：未选择文件");
             throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择要解析的合同文件");
         }
         String filename = file.getOriginalFilename();
         String lower = filename == null ? "" : filename.toLowerCase();
         if (!lower.endsWith(".doc") && !lower.endsWith(".docx")) {
+            log.warn("解析合同失败：文件类型不支持, filename={}", filename);
             throw new BusinessException(ErrorCode.BAD_REQUEST, "仅支持 .doc / .docx 文件");
         }
         try (InputStream in = file.getInputStream()) {
@@ -48,6 +54,7 @@ public class ContractParseService {
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
+            log.error("解析合同失败：文件解析异常, filename={}", filename, e);
             throw new BusinessException(ErrorCode.FILE_PARSE_FAILED, "合同文件解析失败: " + e.getMessage());
         }
     }

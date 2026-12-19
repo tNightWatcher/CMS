@@ -14,6 +14,8 @@ import com.xinyuan.cms.security.CurrentUser;
 import com.xinyuan.cms.storage.FileStorageService;
 import com.xinyuan.cms.storage.StorageRouter;
 import com.xinyuan.cms.vo.ContractDetailVO;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +27,8 @@ import java.util.List;
  */
 @Service
 public class ContractService {
+
+    private static final Logger log = LoggerFactory.getLogger(ContractService.class);
 
     private final ContractMapper contractMapper;
     private final ContractAttachmentMapper attachmentMapper;
@@ -99,6 +103,8 @@ public class ContractService {
         contract.setStatus(normalizeStatus(dto.getStatus(), ContractStatus.INITIAL.name()));
         contract.setUserId(CurrentUser.requireUserId());
         contractMapper.insert(contract);
+        log.info("新增合同成功, contractId={}, partyA={}, partyB={}, totalAmount={}",
+                contract.getId(), contract.getPartyA(), contract.getPartyB(), contract.getTotalAmount());
         return contract;
     }
 
@@ -118,6 +124,7 @@ public class ContractService {
             existing.setStatus(normalizeStatus(dto.getStatus(), existing.getStatus()));
         }
         contractMapper.update(existing);
+        log.info("编辑合同成功, contractId={}, status={}", id, existing.getStatus());
         return existing;
     }
 
@@ -146,6 +153,7 @@ public class ContractService {
         }
         attachmentMapper.deleteByContractId(id);
         contractMapper.deleteById(id);
+        log.info("删除合同成功, contractId={}, unlinkedInvoiceNo={}", id, unlinkedInvoiceNo);
         return unlinkedInvoiceNo;
     }
 
@@ -159,6 +167,7 @@ public class ContractService {
         Contract contract = getById(contractId);
         String normalizedStatus = normalizeStatus(status, null);
         if (normalizedStatus == null) {
+            log.warn("上传附件失败：非法的合同状态, contractId={}, status={}", contractId, status);
             throw new BusinessException(ErrorCode.BAD_REQUEST, "非法的合同状态: " + status);
         }
         FileStorageService storage = storageRouter.active();
@@ -176,6 +185,8 @@ public class ContractService {
             existing.setContentType(contentType);
             storage.store(inputStream, key, contentType, size);
             attachmentMapper.update(existing);
+            log.info("覆盖上传合同附件成功, contractId={}, status={}, originalName={}, size={}",
+                    contractId, normalizedStatus, originalName, size);
             return attachmentMapper.selectByContractAndStatus(contractId, normalizedStatus);
         } else {
             storage.store(inputStream, key, contentType, size);
@@ -188,6 +199,8 @@ public class ContractService {
             attachment.setFileSize(size);
             attachment.setContentType(contentType);
             attachmentMapper.insert(attachment);
+            log.info("上传合同附件成功, contractId={}, status={}, originalName={}, size={}",
+                    contractId, normalizedStatus, originalName, size);
             return attachment;
         }
     }
@@ -216,6 +229,7 @@ public class ContractService {
         }
         storageRouter.forType(attachment.getStorageType()).delete(attachment.getStorageKey());
         attachmentMapper.deleteByContractAndStatus(contractId, status);
+        log.info("删除合同附件成功, contractId={}, status={}", contractId, status);
     }
 
     private void validate(ContractDTO dto, boolean create) {
