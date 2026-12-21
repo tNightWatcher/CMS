@@ -60,13 +60,11 @@ public class PageController {
     // ==================== 首页 ====================
 
     /**
-     * 工作台首页：直接渲染，不经过页签框架。
+     * 工作台外壳：左侧菜单 + 右侧页签区。
+     * <p>首页「工作台」以固定的不可关闭页签形式展示，内容由 {@code /home} 通过页签 iframe 加载。</p>
      */
     @GetMapping("/")
     public String index(Model model) {
-        model.addAttribute("invoiceTotal", invoiceService.countByCurrentUser());
-        model.addAttribute("contractTotal", contractService.countByCurrentUser());
-        model.addAttribute("linkedInvoiceCount", invoiceService.countLinkedByCurrentUser());
         prepareShell(model, MenuKey.DASHBOARD.getKey(), "工作台", "");
         return "index";
     }
@@ -77,6 +75,18 @@ public class PageController {
     @GetMapping("/index")
     public String indexAlias(Model model) {
         return index(model);
+    }
+
+    /**
+     * 工作台首页内容：作为「工作台」固定页签的 iframe 目标，
+     * 仅返回内容区（不含左侧菜单 / 顶栏外壳），统计信息由 {@code /} 与本页共用 service 提供。
+     */
+    @GetMapping("/home")
+    public String home(Model model) {
+        model.addAttribute("invoiceTotal", invoiceService.countByCurrentUser());
+        model.addAttribute("contractTotal", contractService.countByCurrentUser());
+        model.addAttribute("linkedInvoiceCount", invoiceService.countLinkedByCurrentUser());
+        return "home";
     }
 
     // ==================== 页签框架入口 ====================

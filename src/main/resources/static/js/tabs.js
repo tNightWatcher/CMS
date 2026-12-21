@@ -38,6 +38,50 @@
         contextMenu: null
     };
 
+    /* ---------------- 固定的「工作台」首页页签（不可关闭） ---------------- */
+
+    const HOME_KEY = "pinned:home";
+    const HOME_URL = "/home";
+    const HOME_TITLE = "工作台";
+
+    /**
+     * 确保固定的首页页签存在并返回它（已存在则复用，否则在最左侧新建）。
+     * 首页页签带 pinned 标记：无关闭按钮，且所有关闭操作都会跳过它。
+     */
+    function ensurePinnedHomeTab() {
+        const existing = findTab(HOME_KEY);
+        if (existing) {
+            return existing;
+        }
+        const seq = ++TabManager.seq;
+        const iframe = document.createElement("iframe");
+        iframe.className = "cms-panel";
+        iframe.id = "cmsPanel" + seq;
+        iframe.name = "cmsPanel" + seq;
+        iframe.src = HOME_URL;
+        iframe.setAttribute("title", HOME_TITLE);
+        iframe.setAttribute("data-tab-key", HOME_KEY);
+        TabManager.content.insertBefore(iframe, TabManager.content.firstChild);
+
+        const tab = {key: HOME_KEY, title: HOME_TITLE, url: HOME_URL, iframe: iframe, el: null, pinned: true};
+        tab.el = buildTabElement(tab);
+        const first = TabManager.tabbar.querySelector(".cms-tab");
+        if (first) {
+            TabManager.tabbar.insertBefore(tab.el, first);
+        } else {
+            insertTabElement(tab.el);
+        }
+        TabManager.tabs.set(HOME_KEY, tab);
+        return tab;
+    }
+
+    /** 激活固定的首页页签。 */
+    function openPinnedHome() {
+        const tab = ensurePinnedHomeTab();
+        activateTab(tab.key);
+        scrollTabIntoView(tab.el);
+    }
+
     /* ---------------- 初始化 ---------------- */
 
     function init() {
@@ -60,7 +104,10 @@
             TabManager.tabbar.appendChild(tools);
         }
 
-        // 直接访问 /workspace/** 时，打开入口指定的业务页签
+        // 固定的「工作台」首页页签：常驻最左侧，不可关闭
+        ensurePinnedHomeTab();
+
+        // 直接访问 /workspace?url=... 时，在首页页签之外再打开入口指定的业务页签
         const initial = readInitialUrl();
         if (initial) {
             openTab({key: tabKeyFor(initial), title: titleFor(initial), url: initial});
@@ -68,6 +115,8 @@
             if (window.history && window.history.replaceState) {
                 window.history.replaceState(null, "", "/workspace");
             }
+        } else {
+            activateTab(HOME_KEY);
         }
 
         // 菜单点击：事件委托，菜单项由后端模板渲染 data-onclick="cmsOpenMenu(this, event)"
@@ -81,10 +130,9 @@
                 return;
             }
             e.preventDefault();
-            // 「工作台」菜单项：返回首页并清空页签
+            // 「工作台」菜单项：激活固定的首页页签（不关闭其它页签）
             if (target.getAttribute("data-menu-key") === "dashboard") {
-                goHome();
-                highlightMenu("dashboard");
+                openPinnedHome();
                 return;
             }
             openMenu(target, e);
@@ -114,7 +162,7 @@
             return "页面";
         }
         const path = url.split("?")[0].split("#")[0];
-        if (path === "/" || path.indexOf("/index") === 0) {
+        if (path === "/" || path === "/home" || path.indexOf("/index") === 0) {
             return "工作台";
         }
         if (path.indexOf("/invoices/import") === 0) {
@@ -341,17 +389,22 @@
         title.textContent = tab.title;
         el.appendChild(title);
 
-        const close = document.createElement("button");
-        close.type = "button";
-        close.className = "cms-tab-close";
-        close.setAttribute("title", "关闭");
-        close.setAttribute("aria-label", "关闭页签");
-        close.textContent = "×";
-        close.addEventListener("click", function (e) {
-            e.stopPropagation();
-            closeTab(tab.key);
-        });
-        el.appendChild(close);
+        if (tab.pinned) {
+            el.classList.add("is-pinned");
+            el.setAttribute("title", tab.title + "（固定页签，不可关闭）");
+        } else {
+            const close = document.createElement("button");
+            close.type = "button";
+            close.className = "cms-tab-close";
+            close.setAttribute("title", "关闭");
+            close.setAttribute("aria-label", "关闭页签");
+            close.textContent = "×";
+            close.addEventListener("click", function (e) {
+                e.stopPropagation();
+                closeTab(tab.key);
+            });
+            el.appendChild(close);
+        }
 
         el.addEventListener("click", function () {
             activateTab(tab.key);
@@ -395,7 +448,9 @@
      */
     function syncMenuHighlight(tab) {
         let menuKey = null;
-        if (tab.key && tab.key.indexOf("menu:") === 0) {
+        if (tab.key === HOME_KEY) {
+            menuKey = "dashboard";
+        } else if (tab.key && tab.key.indexOf("menu:") === 0) {
             const parts = tab.key.split(":");
             menuKey = parts[1] || null;
         }
@@ -470,6 +525,10 @@
             return;
         }
         key = tab.key;
+        // 固定的首页页签不可关闭
+        if (tab.pinned) {
+            return;
+        }
         // 记录当前激活的相邻页签，关闭后自动切换
         const wasActive = TabManager.activeKey === key;
 
@@ -509,6 +568,9 @@
         Array.from(TabManager.tabs.keys()).forEach(function (key) {
             if (key !== keepTab.key) {
                 const tab = TabManager.tabs.get(key);
+                if (!tab || tab.pinned) {
+                    return;
+                }
                 tab.iframe.remove();
                 tab.el.remove();
                 TabManager.tabs.delete(key);
@@ -519,14 +581,18 @@
     }
 
     function closeAllTabs() {
+        // 关闭全部：仅关闭可关闭页签，固定的首页页签保留并激活
         Array.from(TabManager.tabs.keys()).forEach(function (key) {
             const tab = TabManager.tabs.get(key);
+            if (!tab || tab.pinned) {
+                return;
+            }
             tab.iframe.remove();
             tab.el.remove();
             TabManager.tabs.delete(key);
         });
-        TabManager.activeKey = null;
-        setHeaderTitle("工作台");
+        const home = ensurePinnedHomeTab();
+        activateTab(home.key);
         updateEmptyState();
     }
 
@@ -568,6 +634,9 @@
         if (!tab) {
             return;
         }
+        if (tab.pinned) {
+            return;
+        }
         tab.iframe.remove();
         tab.el.remove();
         TabManager.tabs.delete(key);
@@ -607,8 +676,19 @@
         }
         const keys = Array.from(TabManager.tabs.keys());
         const index = keys.indexOf(tab.key);
-        const hasLeft = index > 0;
-        const hasRight = index >= 0 && index < keys.length - 1;
+        // 可关闭页签（排除固定的首页页签）
+        const hasLeft = keys.slice(0, index).some(function (k) {
+            const t = TabManager.tabs.get(k);
+            return t && !t.pinned;
+        });
+        const hasRight = keys.slice(index + 1).some(function (k) {
+            const t = TabManager.tabs.get(k);
+            return t && !t.pinned;
+        });
+        const closableCount = keys.filter(function (k) {
+            const t = TabManager.tabs.get(k);
+            return t && !t.pinned;
+        }).length;
 
         const menu = ensureContextMenu();
         // 记录右键目标页签与禁用状态
@@ -617,12 +697,14 @@
         items.forEach(function (item) {
             const action = item.getAttribute("data-action");
             let disabled = false;
-            if (action === "closeLeft") {
+            if (action === "closeCurrent") {
+                disabled = !!tab.pinned;
+            } else if (action === "closeLeft") {
                 disabled = !hasLeft;
             } else if (action === "closeRight") {
                 disabled = !hasRight;
             } else if (action === "closeAll") {
-                disabled = TabManager.tabs.size === 0;
+                disabled = closableCount === 0;
             }
             item.classList.toggle("is-disabled", disabled);
             item.setAttribute("aria-disabled", disabled ? "true" : "false");
@@ -991,10 +1073,10 @@
     }
 
     /**
-     * 返回工作台首页：关闭全部页签，恢复首页内容显示。
+     * 返回工作台首页：激活固定的首页页签（不关闭其它页签）。
      */
     function goHome() {
-        closeAllTabs();
+        openPinnedHome();
     }
 
     /**

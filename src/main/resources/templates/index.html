@@ -1,19 +1,15 @@
 <!DOCTYPE html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <!--
-  工作台首页（/）：左侧菜单 + 右侧内容区。
-  首页内容直接渲染在右侧内容区（不占用页签），点击左侧菜单后才以页签方式打开业务页面。
+  工作台外壳（/）：左侧菜单 + 右侧页签区。
+  首页「工作台」由 tabs.js 作为固定的不可关闭页签承载，内容来自 /home；
+  点击左侧菜单在右侧再打开可关闭的业务页签。
 -->
 <head th:replace="~{fragments/head :: head}"></head>
 <body>
 <span id="cmsMaxTabs" th:attr="data-max-tabs=${maxTabs}" style="display:none"></span>
 
 <div th:replace="~{fragments/layout :: shell}"></div>
-
-<!-- 工作台首页内容：直接渲染在右侧内容区（不占用页签）；打开页签时隐藏，全部关闭后恢复 -->
-<div id="cmsHomeLayer">
-    <div th:replace="~{home :: content}"></div>
-</div>
 
 <div id="toastContainer" class="position-fixed top-0 end-0 p-3" style="z-index:1080; max-width:360px;"></div>
 <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>

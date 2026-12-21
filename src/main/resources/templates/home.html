@@ -1,8 +1,13 @@
 <!DOCTYPE html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
-<!-- 工作台首页内容（由主框架按需加载，不单独成页） -->
+<!--
+  工作台首页内容：作为「工作台」固定页签的 iframe 目标页（/home），
+  只渲染内容区，不含左侧菜单与顶栏外壳；快捷入口用 data-nav="open" 委托父窗口开页签。
+  页面不设 pageTitle，浏览器标题取默认「合同管理平台」，页签标题由 tabs.js 回退为「工作台」。
+-->
+<head th:replace="~{fragments/head :: head}"></head>
 <body>
-<div class="cms-page" id="cmsHomeContent" th:fragment="content">
+<div class="cms-page">
 
     <div class="page-header">
         <h4>工作台</h4>
@@ -46,8 +51,7 @@
         <div class="card-body">
             <div class="row g-3">
                 <div class="col-12 col-md-6 col-lg-3">
-                    <a class="cms-shortcut" href="/invoices" data-onclick="cmsOpenMenu(this, event)"
-                       data-menu-key="invoiceList" data-menu-title="发票管理" data-menu-url="/invoices">
+                    <a class="cms-shortcut" href="/invoices" data-nav="open">
                         <span class="shortcut-icon">
                             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
                                 <path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9.5 12h6"/>
@@ -60,8 +64,7 @@
                     </a>
                 </div>
                 <div class="col-12 col-md-6 col-lg-3">
-                    <a class="cms-shortcut" href="/invoices/new" data-onclick="cmsOpenMenu(this, event)"
-                       data-menu-key="invoiceNew" data-menu-title="新增发票" data-menu-url="/invoices/new">
+                    <a class="cms-shortcut" href="/invoices/new" data-nav="open">
                         <span class="shortcut-icon">
                             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
                                 <path d="M12 5v14M5 12h14"/>
@@ -74,8 +77,7 @@
                     </a>
                 </div>
                 <div class="col-12 col-md-6 col-lg-3">
-                    <a class="cms-shortcut" href="/contracts" data-onclick="cmsOpenMenu(this, event)"
-                       data-menu-key="contractList" data-menu-title="合同管理" data-menu-url="/contracts">
+                    <a class="cms-shortcut" href="/contracts" data-nav="open">
                         <span class="shortcut-icon">
                             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
                                 <path d="M5 3h9l5 5v13H5z"/><path d="M14 3v5h5"/><path d="M8.5 12.5h7"/>
@@ -88,8 +90,7 @@
                     </a>
                 </div>
                 <div class="col-12 col-md-6 col-lg-3">
-                    <a class="cms-shortcut" href="/contracts/new" data-onclick="cmsOpenMenu(this, event)"
-                       data-menu-key="contractNew" data-menu-title="新增合同" data-menu-url="/contracts/new">
+                    <a class="cms-shortcut" href="/contracts/new" data-nav="open">
                         <span class="shortcut-icon">
                             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
                                 <path d="M12 5v14M5 12h14"/>
@@ -106,5 +107,8 @@
     </div>
 
 </div>
+
+<div id="toastContainer" class="position-fixed top-0 end-0 p-3" style="z-index:1080; max-width:360px;"></div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
 </body>
 </html>
