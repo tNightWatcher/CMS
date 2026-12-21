@@ -55,6 +55,7 @@ public class InvoiceApiController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate invoiceDateStart,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate invoiceDateEnd,
             @RequestParam(required = false) String buyerName,
+            @RequestParam(required = false) String sellerName,
             @RequestParam(required = false) String invoiceType,
             @RequestParam(required = false) String invoiceStatus,
             @RequestParam(required = false) String issuer,
@@ -68,6 +69,7 @@ public class InvoiceApiController {
         query.setInvoiceDateStart(invoiceDateStart == null ? null : invoiceDateStart.atStartOfDay());
         query.setInvoiceDateEnd(invoiceDateEnd == null ? null : invoiceDateEnd.atTime(23, 59, 59));
         query.setBuyerName(trimToNull(buyerName));
+        query.setSellerName(trimToNull(sellerName));
         query.setInvoiceType(trimToNull(invoiceType));
         query.setInvoiceStatus(trimToNull(invoiceStatus));
         query.setIssuer(trimToNull(issuer));

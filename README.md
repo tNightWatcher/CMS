@@ -223,6 +223,7 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 
 - **布局**：左侧菜单栏（`fragments/sidebar.html`，菜单由 `MenuService` 按 `MenuKey` 组装）+ 右侧（顶部 header + tab 行 + iframe 内容区）
 - **多页签**：点击左侧菜单在右侧打开/激活页签（`static/js/tabs.js`），支持切换、单个关闭、关闭其他、关闭全部、刷新；同一菜单/地址重复点击只激活不新建
+- **页签去重**：发票/合同的新增、详情、编辑按「页面类别」各只占一个页签（`entityFamily`/`tabKeyFor` 映射为 `family:<类别>`）；同类页面打开另一条数据时原地顶替旧页签内容并激活
 - **页签上限**：由 `app.ui.max-tabs` 下发到页面 `#cmsMaxTabs[data-max-tabs]`，超限时提示先关闭部分页签
 - **新增菜单**：在 `enums/MenuKey` 增加枚举项，并在 `service/MenuService#buildMenuGroups` 登记分组与地址即可，模板与脚本无需改动
 - **页签内跳转**：模板链接加 `data-nav="open|replace|temp"`（open 新开/激活页签、replace 替换当前页签、temp 新建一次性页签），由 `app.js` 委托给父窗口页签管理器处理

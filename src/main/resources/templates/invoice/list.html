@@ -43,6 +43,10 @@
                 <label class="form-label small">购买方名称</label>
                 <input type="text" class="form-control form-control-sm" name="buyerName" th:value="${buyerName}">
             </div>
+            <div class="col-12 col-md-3 col-lg-2">
+                <label class="form-label small">销方名称</label>
+                <input type="text" class="form-control form-control-sm" name="sellerName" th:value="${sellerName}">
+            </div>
             <div class="col-6 col-md-3 col-lg-2">
                 <label class="form-label small">发票票种</label>
                 <input type="text" class="form-control form-control-sm" name="invoiceType" th:value="${invoiceType}">
@@ -118,10 +122,10 @@
                 <nav>
                     <ul class="pagination pagination-sm mb-0">
                         <li class="page-item" th:classappend="${page.page <= 1} ? 'disabled' : ''">
-                            <a class="page-link" th:href="@{/invoices(page=${page.page - 1}, size=${page.size}, invoiceNo=${invoiceNo}, totalAmountMin=${totalAmountMin}, totalAmountMax=${totalAmountMax}, invoiceDateStart=${invoiceDateStart}, invoiceDateEnd=${invoiceDateEnd}, buyerName=${buyerName}, invoiceType=${invoiceType}, invoiceStatus=${invoiceStatus}, issuer=${issuer})}">上一页</a>
+                            <a class="page-link" th:href="@{/invoices(page=${page.page - 1}, size=${page.size}, invoiceNo=${invoiceNo}, totalAmountMin=${totalAmountMin}, totalAmountMax=${totalAmountMax}, invoiceDateStart=${invoiceDateStart}, invoiceDateEnd=${invoiceDateEnd}, buyerName=${buyerName}, sellerName=${sellerName}, invoiceType=${invoiceType}, invoiceStatus=${invoiceStatus}, issuer=${issuer})}">上一页</a>
                         </li>
                         <li class="page-item" th:classappend="${page.page >= totalPages} ? 'disabled' : ''">
-                            <a class="page-link" th:href="@{/invoices(page=${page.page + 1}, size=${page.size}, invoiceNo=${invoiceNo}, totalAmountMin=${totalAmountMin}, totalAmountMax=${totalAmountMax}, invoiceDateStart=${invoiceDateStart}, invoiceDateEnd=${invoiceDateEnd}, buyerName=${buyerName}, invoiceType=${invoiceType}, invoiceStatus=${invoiceStatus}, issuer=${issuer})}">下一页</a>
+                            <a class="page-link" th:href="@{/invoices(page=${page.page + 1}, size=${page.size}, invoiceNo=${invoiceNo}, totalAmountMin=${totalAmountMin}, totalAmountMax=${totalAmountMax}, invoiceDateStart=${invoiceDateStart}, invoiceDateEnd=${invoiceDateEnd}, buyerName=${buyerName}, sellerName=${sellerName}, invoiceType=${invoiceType}, invoiceStatus=${invoiceStatus}, issuer=${issuer})}">下一页</a>
                         </li>
                     </ul>
                 </nav>

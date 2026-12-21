@@ -60,7 +60,7 @@
         // 直接访问 /workspace/** 时，打开入口指定的业务页签
         const initial = readInitialUrl();
         if (initial) {
-            openTab({key: "url:" + initial, title: titleFor(initial), url: initial});
+            openTab({key: tabKeyFor(initial), title: titleFor(initial), url: initial});
             // 清掉地址栏中的初始参数，避免刷新后重复打开
             if (window.history && window.history.replaceState) {
                 window.history.replaceState(null, "", "/workspace");
@@ -110,25 +110,84 @@
         if (!url) {
             return "页面";
         }
-        if (url === "/" || url.indexOf("/index") === 0) {
+        const path = url.split("?")[0].split("#")[0];
+        if (path === "/" || path.indexOf("/index") === 0) {
             return "工作台";
         }
-        if (url.indexOf("/invoices/import") === 0) {
+        if (path.indexOf("/invoices/import") === 0) {
             return "批量导入";
         }
-        if (url.indexOf("/invoices/new") === 0) {
+        if (path === "/invoices/new") {
             return "新增发票";
         }
-        if (url.indexOf("/invoices") === 0) {
-            return /^\/invoices\/\d+/.test(url) ? "发票详情" : "发票管理";
+        if (/^\/invoices\/\d+\/edit$/.test(path)) {
+            return "编辑发票";
         }
-        if (url.indexOf("/contracts/new") === 0) {
+        if (/^\/invoices\/\d+$/.test(path)) {
+            return "发票详情";
+        }
+        if (path.indexOf("/invoices") === 0) {
+            return "发票管理";
+        }
+        if (path === "/contracts/new") {
             return "新增合同";
         }
-        if (url.indexOf("/contracts") === 0) {
-            return /^\/contracts\/\d+/.test(url) ? "合同详情" : "合同管理";
+        if (/^\/contracts\/\d+\/edit$/.test(path)) {
+            return "编辑合同";
+        }
+        if (/^\/contracts\/\d+$/.test(path)) {
+            return "合同详情";
+        }
+        if (path.indexOf("/contracts") === 0) {
+            return "合同管理";
         }
         return "页面";
+    }
+
+    /**
+     * 页签的唯一键：决定「哪些页面共用一个页签」。
+     *  - 列表页等：按原地址区分（menu:菜单key:地址，或 url:地址）
+     *  - 新增 / 详情 / 编辑 等单条数据页：同一类页面共用一个页签，切换到另一条数据时替换旧页签
+     *    （如 /invoices/1/edit 与 /invoices/2/edit 共用「编辑发票」页签，后者顶替前者）
+     *  - 其余普通页签：url:地址
+     */
+    function tabKeyFor(url, baseKey) {
+        const family = entityFamily(url);
+        if (family) {
+            return "family:" + family;
+        }
+        return baseKey || ("url:" + url);
+    }
+
+    /**
+     * 解析单条数据页的「页面类别」；返回 null 表示按普通地址处理。
+     * 规则：路径以 new 结尾、或 /{id}/edit 结尾 -> 该类页面的新增/编辑；
+     *      /{id}（数字 ID）-> 该类页面的详情。
+     */
+    function entityFamily(url) {
+        if (!url) {
+            return null;
+        }
+        const path = url.split("?")[0].split("#")[0];
+        if (path === "/invoices/new") {
+            return "invoice:new";
+        }
+        if (/^\/invoices\/\d+\/edit$/.test(path)) {
+            return "invoice:edit";
+        }
+        if (/^\/invoices\/\d+$/.test(path)) {
+            return "invoice:detail";
+        }
+        if (path === "/contracts/new") {
+            return "contract:new";
+        }
+        if (/^\/contracts\/\d+\/edit$/.test(path)) {
+            return "contract:edit";
+        }
+        if (/^\/contracts\/\d+$/.test(path)) {
+            return "contract:detail";
+        }
+        return null;
     }
 
     /* ---------------- 页签查找 ---------------- */
@@ -176,18 +235,24 @@
 
     /**
      * 打开或激活一个页签。
+     *  - 同一类单条数据页（新增/详情/编辑）共用一个页签：
+     *    已存在且是同一地址 -> 激活；是另一条数据 -> 原地替换内容并激活（顶替旧数据）
      * @param {{key: string, title: string, url: string}} options
      */
     function openTab(options) {
         if (!options || !options.url) {
             return null;
         }
-        const key = options.key || options.url;
+        const key = tabKeyFor(options.url, options.key);
 
-        // 已存在则直接激活
+        // 已存在则激活；同类别但地址不同（另一条数据）则原地替换
         const existing = findTab(key);
         if (existing) {
+            if (existing.url !== options.url) {
+                replaceTabContent(existing, options.url, options.title);
+            }
             activateTab(existing.key);
+            scrollTabIntoView(existing.el);
             return existing;
         }
 
@@ -225,7 +290,28 @@
         activateTab(key);
         scrollTabIntoView(tab.el);
         updateEmptyState();
+        // 页面未设置 <title> 时（如详情页），加载完成后按地址回退推断标题
+        syncTabTitle(tab);
         return tab;
+    }
+
+    /**
+     * 用新地址/标题替换已有页签的内容（顶替旧数据），保留页签位置与 DOM。
+     */
+    function replaceTabContent(tab, url, title) {
+        if (!tab) {
+            return;
+        }
+        tab.url = url;
+        tab.title = title || titleFor(url);
+        tab.el.setAttribute("title", tab.title);
+        const titleEl = tab.el.querySelector(".cms-tab-title");
+        if (titleEl) {
+            titleEl.textContent = tab.title;
+        }
+        // 重新赋值 src 触发 iframe 重新加载新数据
+        tab.iframe.src = url;
+        tab.iframe.setAttribute("title", tab.title);
     }
 
     /**
@@ -346,6 +432,20 @@
                 }
                 if (TabManager.activeKey === tab.key) {
                     setHeaderTitle(t);
+                }
+            } else {
+                // 页面未提供具体标题时，回退到按地址推断的标题
+                const fallback = titleFor(tab.url);
+                if (fallback && fallback !== tab.title) {
+                    tab.title = fallback;
+                    tab.el.setAttribute("title", fallback);
+                    const titleEl = tab.el.querySelector(".cms-tab-title");
+                    if (titleEl) {
+                        titleEl.textContent = fallback;
+                    }
+                    if (TabManager.activeKey === tab.key) {
+                        setHeaderTitle(fallback);
+                    }
                 }
             }
         } catch (e) {
@@ -565,7 +665,7 @@
         // 同步菜单高亮
         highlightMenu(key);
 
-        openTab({key: "menu:" + key + ":" + url, title: title, url: url});
+        openTab({key: tabKeyFor(url, "menu:" + key + ":" + url), title: title, url: url});
 
         // 移动端点击后自动收起侧边栏
         if (window.matchMedia("(max-width: 767.98px)").matches) {
@@ -577,12 +677,13 @@
 
     /**
      * 打开（或激活）一个页签。可由 iframe 内页面通过 window.parent.cmsOpenTabByUrl 调用。
+     * 同一类单条数据页（新增/详情/编辑）共用一个页签，打开另一条数据时顶替旧页签。
      */
     function openByUrl(url, title, key) {
         if (!url) {
             return null;
         }
-        return openTab({key: key || ("url:" + url), title: title || titleFor(url), url: url});
+        return openTab({key: tabKeyFor(url, key || ("url:" + url)), title: title || titleFor(url), url: url});
     }
 
     /**
@@ -594,7 +695,11 @@
         }
         const sep = url.indexOf("?") >= 0 ? "&" : "?";
         const uniqueUrl = url + sep + "_t=" + Date.now();
-        return openTab({key: (keyPrefix || "url:") + ":" + uniqueUrl, title: title || titleFor(url), url: uniqueUrl});
+        return openTab({
+            key: tabKeyFor(url, (keyPrefix || "url:") + ":" + uniqueUrl),
+            title: title || titleFor(url),
+            url: uniqueUrl
+        });
     }
 
     /**
@@ -604,6 +709,13 @@
         const tab = findActiveTab();
         if (!tab || !url) {
             return null;
+        }
+        // 目标地址属于另一类单条数据页（如新增保存后跳详情）：
+        // 释放当前页签，改由目标类别页签承载，避免出现「新增发票 + 发票详情」两个同类页签
+        const targetKey = tabKeyFor(url);
+        if (targetKey !== tab.key) {
+            closeTab(tab.key);
+            return openTab({key: targetKey, title: title || titleFor(url), url: url});
         }
         tab.url = url;
         tab.title = title || titleFor(url);

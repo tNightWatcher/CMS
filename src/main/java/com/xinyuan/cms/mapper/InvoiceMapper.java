@@ -51,6 +51,7 @@ public interface InvoiceMapper {
         private LocalDateTime invoiceDateStart;
         private LocalDateTime invoiceDateEnd;
         private String buyerName;
+        private String sellerName;
         private String invoiceType;
         private String invoiceStatus;
         private String issuer;
@@ -103,6 +104,14 @@ public interface InvoiceMapper {
 
         public void setBuyerName(String buyerName) {
             this.buyerName = buyerName;
+        }
+
+        public String getSellerName() {
+            return sellerName;
+        }
+
+        public void setSellerName(String sellerName) {
+            this.sellerName = sellerName;
         }
 
         public String getInvoiceType() {

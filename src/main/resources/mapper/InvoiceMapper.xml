@@ -85,6 +85,9 @@
             <if test="q.buyerName != null and q.buyerName != ''">
                 AND buyer_name LIKE CONCAT('%', #{q.buyerName}, '%')
             </if>
+            <if test="q.sellerName != null and q.sellerName != ''">
+                AND seller_name LIKE CONCAT('%', #{q.sellerName}, '%')
+            </if>
             <if test="q.invoiceType != null and q.invoiceType != ''">
                 AND invoice_type = #{q.invoiceType}
             </if>
