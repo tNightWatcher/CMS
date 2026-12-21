@@ -82,7 +82,7 @@
                     <td class="amount" th:text="${c.totalAmount}">0.00</td>
                     <td th:text="${c.contractDate}">2026-12-20</td>
                     <td>
-                        <span class="badge bg-info text-dark" th:text="${c.status == 'INITIAL'} ? '初始状态' : (${c.status == 'ONE_SEALED'} ? '单方盖章' : '双方盖章')">状态</span>
+                        <span class="badge bg-info text-dark" th:text="${T(com.xinyuan.cms.enums.ContractStatus).labelOf(c.status)}">状态</span>
                     </td>
                     <td>
                         <span th:if="${c.invoiceId != null}" class="badge bg-success">已关联</span>

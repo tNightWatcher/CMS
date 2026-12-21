@@ -5,9 +5,9 @@ package com.xinyuan.cms.enums;
  */
 public enum ContractStatus {
 
-    INITIAL("初始状态"),
-    ONE_SEALED("单方盖章"),
-    BOTH_SEALED("双方盖章");
+    INITIAL("未签订"),
+    ONE_SEALED("单方签订"),
+    BOTH_SEALED("双方签订");
 
     private final String label;
 
