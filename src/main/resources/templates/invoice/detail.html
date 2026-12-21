@@ -21,25 +21,25 @@
     </div>
 
     <div class="card mb-3">
-        <div class="card-header fw-semibold">基本信息</div>
+        <div class="card-header fw-semibold">发票信息</div>
         <div class="card-body">
             <div class="row g-3">
-                <div class="col-12 col-md-4"><div class="text-muted small">数电发票号码</div><div th:text="${invoice.invoiceNo}">-</div></div>
-                <div class="col-6 col-md-4"><div class="text-muted small">发票代码</div><div th:text="${invoice.invoiceCode} ?: '-'">-</div></div>
-                <div class="col-6 col-md-4"><div class="text-muted small">发票号码</div><div th:text="${invoice.invoiceNumber} ?: '-'">-</div></div>
-                <div class="col-12 col-md-4"><div class="text-muted small">销方名称</div><div th:text="${invoice.sellerName} ?: '-'">-</div></div>
-                <div class="col-12 col-md-4"><div class="text-muted small">销方识别号</div><div th:text="${invoice.sellerTaxNo} ?: '-'">-</div></div>
-                <div class="col-12 col-md-4"><div class="text-muted small">购买方名称</div><div th:text="${invoice.buyerName} ?: '-'">-</div></div>
-                <div class="col-12 col-md-4"><div class="text-muted small">购方识别号</div><div th:text="${invoice.buyerTaxNo} ?: '-'">-</div></div>
-                <div class="col-6 col-md-4"><div class="text-muted small">开票日期</div><div th:text="${invoice.invoiceDate} ?: '-'">-</div></div>
-                <div class="col-6 col-md-4"><div class="text-muted small">发票来源</div><div th:text="${invoice.invoiceSource} ?: '-'">-</div></div>
-                <div class="col-6 col-md-4"><div class="text-muted small">发票票种</div><div th:text="${invoice.invoiceType} ?: '-'">-</div></div>
-                <div class="col-6 col-md-4"><div class="text-muted small">发票状态</div><div th:text="${invoice.invoiceStatus} ?: '-'">-</div></div>
-                <div class="col-6 col-md-4"><div class="text-muted small">是否正数发票</div>
+                <div class="col-12"><div class="text-muted small">数电发票号码</div><div th:text="${invoice.invoiceNo}">-</div></div>
+                <div class="col-12"><div class="text-muted small">发票代码</div><div th:text="${invoice.invoiceCode} ?: '-'">-</div></div>
+                <div class="col-12"><div class="text-muted small">发票号码</div><div th:text="${invoice.invoiceNumber} ?: '-'">-</div></div>
+                <div class="col-12"><div class="text-muted small">销方名称</div><div th:text="${invoice.sellerName} ?: '-'">-</div></div>
+                <div class="col-12"><div class="text-muted small">销方识别号</div><div th:text="${invoice.sellerTaxNo} ?: '-'">-</div></div>
+                <div class="col-12"><div class="text-muted small">购买方名称</div><div th:text="${invoice.buyerName} ?: '-'">-</div></div>
+                <div class="col-12"><div class="text-muted small">购方识别号</div><div th:text="${invoice.buyerTaxNo} ?: '-'">-</div></div>
+                <div class="col-12"><div class="text-muted small">开票日期</div><div th:text="${invoice.invoiceDate} ?: '-'">-</div></div>
+                <div class="col-12"><div class="text-muted small">发票来源</div><div th:text="${invoice.invoiceSource} ?: '-'">-</div></div>
+                <div class="col-12"><div class="text-muted small">发票票种</div><div th:text="${invoice.invoiceType} ?: '-'">-</div></div>
+                <div class="col-12"><div class="text-muted small">发票状态</div><div th:text="${invoice.invoiceStatus} ?: '-'">-</div></div>
+                <div class="col-12"><div class="text-muted small">是否正数发票</div>
                     <div th:text="${invoice.isPositive == null} ? '-' : (${invoice.isPositive == 1} ? '是' : '否')">-</div></div>
-                <div class="col-6 col-md-4"><div class="text-muted small">发票风险等级</div><div th:text="${invoice.riskLevel} ?: '-'">-</div></div>
-                <div class="col-6 col-md-4"><div class="text-muted small">开票人</div><div th:text="${invoice.issuer} ?: '-'">-</div></div>
-                <div class="col-12 col-md-8"><div class="text-muted small">备注</div><div th:text="${invoice.remark} ?: '-'">-</div></div>
+                <div class="col-12"><div class="text-muted small">发票风险等级</div><div th:text="${invoice.riskLevel} ?: '-'">-</div></div>
+                <div class="col-12"><div class="text-muted small">开票人</div><div th:text="${invoice.issuer} ?: '-'">-</div></div>
+                <div class="col-12"><div class="text-muted small">备注</div><div th:text="${invoice.remark} ?: '-'">-</div></div>
             </div>
         </div>
     </div>
@@ -48,9 +48,9 @@
         <div class="card-header fw-semibold">金额信息</div>
         <div class="card-body">
             <div class="row g-3">
-                <div class="col-4"><div class="text-muted small">金额（不含税）</div><div class="amount" th:text="${invoice.amount} ?: '-'">-</div></div>
-                <div class="col-4"><div class="text-muted small">税额</div><div class="amount" th:text="${invoice.taxAmount} ?: '-'">-</div></div>
-                <div class="col-4"><div class="text-muted small">价税合计</div><div class="amount fw-semibold" th:text="${invoice.totalAmount} ?: '-'">-</div></div>
+                <div class="col-12"><div class="text-muted small">金额（不含税）</div><div class="text-start" th:text="${invoice.amount} ?: '-'">-</div></div>
+                <div class="col-12"><div class="text-muted small">税额</div><div class="text-start" th:text="${invoice.taxAmount} ?: '-'">-</div></div>
+                <div class="col-12"><div class="text-muted small">价税合计</div><div class="fw-semibold text-start" th:text="${invoice.totalAmount} ?: '-'">-</div></div>
             </div>
         </div>
     </div>
@@ -103,12 +103,12 @@
             </div>
             <div th:if="${invoice.contract != null}">
                 <div class="row g-3 mb-3">
-                    <div class="col-6 col-md-3"><div class="text-muted small">合同 ID</div><div th:text="${invoice.contract.id}">-</div></div>
-                    <div class="col-12 col-md-3"><div class="text-muted small">甲方</div><div th:text="${invoice.contract.partyA}">-</div></div>
-                    <div class="col-12 col-md-3"><div class="text-muted small">乙方</div><div th:text="${invoice.contract.partyB}">-</div></div>
-                    <div class="col-6 col-md-3"><div class="text-muted small">合同总金额</div><div class="amount" th:text="${invoice.contract.totalAmount}">-</div></div>
-                    <div class="col-6 col-md-3"><div class="text-muted small">合同日期</div><div th:text="${invoice.contract.contractDate}">-</div></div>
-                    <div class="col-6 col-md-3"><div class="text-muted small">合同状态</div><div th:text="${contractStatusLabel}">-</div></div>
+                    <div class="col-12"><div class="text-muted small">合同 ID</div><div th:text="${invoice.contract.id}">-</div></div>
+                    <div class="col-12"><div class="text-muted small">甲方</div><div th:text="${invoice.contract.partyA}">-</div></div>
+                    <div class="col-12"><div class="text-muted small">乙方</div><div th:text="${invoice.contract.partyB}">-</div></div>
+                    <div class="col-12"><div class="text-muted small">合同总金额</div><div class="text-start" th:text="${invoice.contract.totalAmount}">-</div></div>
+                    <div class="col-12"><div class="text-muted small">合同日期</div><div th:text="${invoice.contract.contractDate}">-</div></div>
+                    <div class="col-12"><div class="text-muted small">合同状态</div><div th:text="${contractStatusLabel}">-</div></div>
                 </div>
                 <div class="d-flex gap-2">
                     <a data-nav="open" class="btn btn-sm btn-outline-primary" th:href="@{/contracts/{id}(id=${invoice.contract.id})}">查看合同</a>

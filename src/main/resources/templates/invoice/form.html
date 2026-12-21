@@ -17,56 +17,56 @@
           th:attr="data-invoice-id=${editing} ? ${invoiceId} : null"
           onsubmit="return submitInvoiceForm(event)">
         <div class="card mb-3">
-            <div class="card-header fw-semibold">基本信息</div>
+            <div class="card-header fw-semibold">发票信息</div>
             <div class="card-body">
                 <div class="row g-3">
-                    <div class="col-12 col-md-4">
+                    <div class="col-12">
                         <label class="form-label required">数电发票号码</label>
                         <input type="text" class="form-control" name="invoiceNo" th:value="${invoice.invoiceNo}"
                                th:readonly="${editing}" required>
                         <div class="form-text" th:if="${editing}">数电发票号码不可修改</div>
                     </div>
-                    <div class="col-6 col-md-4">
+                    <div class="col-12">
                         <label class="form-label">发票代码</label>
                         <input type="text" class="form-control" name="invoiceCode" th:value="${invoice.invoiceCode}">
                     </div>
-                    <div class="col-6 col-md-4">
+                    <div class="col-12">
                         <label class="form-label">发票号码</label>
                         <input type="text" class="form-control" name="invoiceNumber" th:value="${invoice.invoiceNumber}">
                     </div>
-                    <div class="col-12 col-md-6">
+                    <div class="col-12">
                         <label class="form-label">销方识别号</label>
                         <input type="text" class="form-control" name="sellerTaxNo" th:value="${invoice.sellerTaxNo}">
                     </div>
-                    <div class="col-12 col-md-6">
+                    <div class="col-12">
                         <label class="form-label">销方名称</label>
                         <input type="text" class="form-control" name="sellerName" th:value="${invoice.sellerName}">
                     </div>
-                    <div class="col-12 col-md-6">
+                    <div class="col-12">
                         <label class="form-label">购方识别号</label>
                         <input type="text" class="form-control" name="buyerTaxNo" th:value="${invoice.buyerTaxNo}">
                     </div>
-                    <div class="col-12 col-md-6">
+                    <div class="col-12">
                         <label class="form-label">购买方名称</label>
                         <input type="text" class="form-control" name="buyerName" th:value="${invoice.buyerName}">
                     </div>
-                    <div class="col-6 col-md-4">
+                    <div class="col-12">
                         <label class="form-label">开票日期</label>
                         <input type="datetime-local" class="form-control" name="invoiceDate" th:value="${invoiceDateText}">
                     </div>
-                    <div class="col-6 col-md-4">
+                    <div class="col-12">
                         <label class="form-label">发票来源</label>
                         <input type="text" class="form-control" name="invoiceSource" th:value="${invoice.invoiceSource}">
                     </div>
-                    <div class="col-6 col-md-4">
+                    <div class="col-12">
                         <label class="form-label">发票票种</label>
                         <input type="text" class="form-control" name="invoiceType" th:value="${invoice.invoiceType}">
                     </div>
-                    <div class="col-6 col-md-4">
+                    <div class="col-12">
                         <label class="form-label">发票状态</label>
                         <input type="text" class="form-control" name="invoiceStatus" th:value="${invoice.invoiceStatus}">
                     </div>
-                    <div class="col-6 col-md-4">
+                    <div class="col-12">
                         <label class="form-label">是否正数发票</label>
                         <select class="form-select" name="isPositive">
                             <option value="">-- 未选择 --</option>
@@ -74,7 +74,7 @@
                             <option value="false" th:selected="${invoice.isPositive == false}">否</option>
                         </select>
                     </div>
-                    <div class="col-6 col-md-4">
+                    <div class="col-12">
                         <label class="form-label">发票风险等级</label>
                         <input type="text" class="form-control" name="riskLevel" th:value="${invoice.riskLevel}">
                     </div>
@@ -86,23 +86,23 @@
             <div class="card-header fw-semibold">金额信息</div>
             <div class="card-body">
                 <div class="row g-3">
-                    <div class="col-6 col-md-4">
+                    <div class="col-12">
                         <label class="form-label">金额（不含税）</label>
                         <input type="number" step="0.01" class="form-control" name="amount" th:value="${invoice.amount}">
                     </div>
-                    <div class="col-6 col-md-4">
+                    <div class="col-12">
                         <label class="form-label">税额</label>
                         <input type="number" step="0.01" class="form-control" name="taxAmount" th:value="${invoice.taxAmount}">
                     </div>
-                    <div class="col-6 col-md-4">
+                    <div class="col-12">
                         <label class="form-label">价税合计</label>
                         <input type="number" step="0.01" class="form-control" name="totalAmount" th:value="${invoice.totalAmount}">
                     </div>
-                    <div class="col-6 col-md-4">
+                    <div class="col-12">
                         <label class="form-label">开票人</label>
                         <input type="text" class="form-control" name="issuer" th:value="${invoice.issuer}">
                     </div>
-                    <div class="col-12 col-md-8">
+                    <div class="col-12">
                         <label class="form-label">备注</label>
                         <input type="text" class="form-control" name="remark" th:value="${invoice.remark}">
                     </div>

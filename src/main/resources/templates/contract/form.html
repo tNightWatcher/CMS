@@ -20,25 +20,25 @@
             <div class="card-header fw-semibold">合同信息</div>
             <div class="card-body">
                 <div class="row g-3">
-                    <div class="col-12 col-md-6">
+                    <div class="col-12">
                         <label class="form-label required">甲方</label>
                         <input type="text" class="form-control" id="partyA" name="partyA" th:value="${contract.partyA}" required>
                     </div>
-                    <div class="col-12 col-md-6">
+                    <div class="col-12">
                         <label class="form-label required">乙方</label>
                         <input type="text" class="form-control" id="partyB" name="partyB" th:value="${contract.partyB}" required>
                     </div>
-                    <div class="col-6 col-md-4">
+                    <div class="col-12">
                         <label class="form-label required">合同总金额</label>
                         <input type="number" step="0.01" class="form-control" id="totalAmount" name="totalAmount"
                                th:value="${contract.totalAmount}" required>
                     </div>
-                    <div class="col-6 col-md-4">
+                    <div class="col-12">
                         <label class="form-label required">合同日期</label>
                         <input type="date" class="form-control" id="contractDate" name="contractDate"
                                th:value="${contract.contractDate}" required>
                     </div>
-                    <div class="col-12 col-md-4">
+                    <div class="col-12">
                         <label class="form-label">合同状态</label>
                         <select class="form-select" id="status" name="status">
                             <option th:each="s : ${statuses}" th:value="${s.name()}" th:text="${s.label}"

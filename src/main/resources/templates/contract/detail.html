@@ -24,14 +24,14 @@
         <div class="card-header fw-semibold">合同信息</div>
         <div class="card-body">
             <div class="row g-3">
-                <div class="col-12 col-md-4"><div class="text-muted small">合同 ID</div><div th:text="${contract.id}">-</div></div>
-                <div class="col-12 col-md-4"><div class="text-muted small">甲方</div><div th:text="${contract.partyA}">-</div></div>
-                <div class="col-12 col-md-4"><div class="text-muted small">乙方</div><div th:text="${contract.partyB}">-</div></div>
-                <div class="col-6 col-md-4"><div class="text-muted small">合同总金额</div><div class="amount fw-semibold" th:text="${contract.totalAmount}">-</div></div>
-                <div class="col-6 col-md-4"><div class="text-muted small">合同日期</div><div th:text="${contract.contractDate}">-</div></div>
-                <div class="col-6 col-md-4"><div class="text-muted small">合同状态</div><div th:text="${statusLabel}">-</div></div>
-                <div class="col-6 col-md-4"><div class="text-muted small">创建日期</div><div th:text="${contract.createTime}">-</div></div>
-                <div class="col-6 col-md-4"><div class="text-muted small">更新时间</div><div th:text="${contract.updateTime}">-</div></div>
+                <div class="col-12"><div class="text-muted small">合同 ID</div><div th:text="${contract.id}">-</div></div>
+                <div class="col-12"><div class="text-muted small">甲方</div><div th:text="${contract.partyA}">-</div></div>
+                <div class="col-12"><div class="text-muted small">乙方</div><div th:text="${contract.partyB}">-</div></div>
+                <div class="col-12"><div class="text-muted small">合同总金额</div><div class="fw-semibold text-start" th:text="${contract.totalAmount}">-</div></div>
+                <div class="col-12"><div class="text-muted small">合同日期</div><div th:text="${contract.contractDate}">-</div></div>
+                <div class="col-12"><div class="text-muted small">合同状态</div><div th:text="${statusLabel}">-</div></div>
+                <div class="col-12"><div class="text-muted small">创建日期</div><div th:text="${contract.createTime}">-</div></div>
+                <div class="col-12"><div class="text-muted small">更新时间</div><div th:text="${contract.updateTime}">-</div></div>
             </div>
         </div>
     </div>
@@ -86,11 +86,11 @@
             <div th:if="${contract.invoice == null}" class="text-muted">未关联发票</div>
             <div th:if="${contract.invoice != null}">
                 <div class="row g-3">
-                    <div class="col-6 col-md-3"><div class="text-muted small">数电发票号码</div>
+                    <div class="col-12"><div class="text-muted small">数电发票号码</div>
                         <a data-nav="open" th:href="@{/invoices/{id}(id=${contract.invoice.id})}" th:text="${contract.invoice.invoiceNo}">-</a></div>
-                    <div class="col-12 col-md-3"><div class="text-muted small">购买方名称</div><div th:text="${contract.invoice.buyerName} ?: '-'">-</div></div>
-                    <div class="col-6 col-md-3"><div class="text-muted small">价税合计</div><div class="amount" th:text="${contract.invoice.totalAmount}">-</div></div>
-                    <div class="col-6 col-md-3"><div class="text-muted small">开票日期</div><div th:text="${contract.invoice.invoiceDate}">-</div></div>
+                    <div class="col-12"><div class="text-muted small">购买方名称</div><div th:text="${contract.invoice.buyerName} ?: '-'">-</div></div>
+                    <div class="col-12"><div class="text-muted small">价税合计</div><div class="amount" th:text="${contract.invoice.totalAmount}">-</div></div>
+                    <div class="col-12"><div class="text-muted small">开票日期</div><div th:text="${contract.invoice.invoiceDate}">-</div></div>
                 </div>
             </div>
         </div>
