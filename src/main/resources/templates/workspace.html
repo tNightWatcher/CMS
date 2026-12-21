@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<!--
+  页签入口页：/workspace
+  直接访问 /workspace?url=/invoices 时，由工作台主框架承载，
+  前端从 #cmsMaxTabs 读取页签上限，并把该业务地址作为首个页签打开。
+-->
+<head th:replace="~{fragments/head :: head}"></head>
+<body>
+<span id="cmsMaxTabs" th:attr="data-max-tabs=${maxTabs}" style="display:none"></span>
+<span id="cmsInitialUrl" th:attr="data-initial-url=${initialUrl}" style="display:none"></span>
+
+<div th:replace="~{fragments/layout :: shell}"></div>
+
+<div id="toastContainer" class="position-fixed top-0 end-0 p-3" style="z-index:1080; max-width:360px;"></div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

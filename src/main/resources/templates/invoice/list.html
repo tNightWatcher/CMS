@@ -2,14 +2,17 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head}"></head>
 <body>
-<nav th:replace="~{fragments/common :: navbar('invoices')}"></nav>
-
-<div class="container-fluid px-4">
+<div class="cms-page">
+    <div class="cms-page-breadcrumb">
+        <a th:href="@{/}">工作台</a>
+        <span class="sep">/</span>
+        <span th:text="${pageTitle} ?: ''">页面</span>
+    </div>
     <div class="page-header">
         <h4>发票管理</h4>
         <div class="d-flex gap-2">
-            <a class="btn btn-primary" th:href="@{/invoices/new}">新增发票</a>
-            <a class="btn btn-outline-primary" th:href="@{/invoices/import}">批量导入</a>
+            <a data-nav="open" class="btn btn-primary" th:href="@{/invoices/new}">新增发票</a>
+            <a data-nav="open" class="btn btn-outline-primary" th:href="@{/invoices/import}">批量导入</a>
         </div>
     </div>
 
@@ -84,7 +87,7 @@
                 </tr>
                 <tr th:each="inv : ${page.list}">
                     <td th:text="${inv.id}">1</td>
-                    <td class="text-ellipsis"><a th:href="@{/invoices/{id}(id=${inv.id})}" th:text="${inv.invoiceNo}">号码</a></td>
+                    <td class="text-ellipsis"><a data-nav="open" th:href="@{/invoices/{id}(id=${inv.id})}" th:text="${inv.invoiceNo}">号码</a></td>
                     <td class="text-ellipsis" th:text="${inv.buyerName}">购买方</td>
                     <td class="text-ellipsis" th:text="${inv.sellerName}">销方</td>
                     <td class="amount" th:text="${inv.totalAmount}">0.00</td>
@@ -97,8 +100,8 @@
                         <span th:if="${inv.contractId == null}" class="badge bg-secondary">未关联</span>
                     </td>
                     <td class="text-center text-nowrap">
-                        <a class="btn btn-sm btn-outline-secondary" th:href="@{/invoices/{id}(id=${inv.id})}">详情</a>
-                        <a class="btn btn-sm btn-outline-primary" th:href="@{/invoices/{id}/edit(id=${inv.id})}">编辑</a>
+                        <a data-nav="open" class="btn btn-sm btn-outline-secondary" th:href="@{/invoices/{id}(id=${inv.id})}">详情</a>
+                        <a data-nav="open" class="btn btn-sm btn-outline-primary" th:href="@{/invoices/{id}/edit(id=${inv.id})}">编辑</a>
                         <form class="d-inline" method="post" th:action="@{/invoices/{id}/delete(id=${inv.id})}"
                               onsubmit="return confirmDeleteInvoice(event, this)">
                             <button type="submit" class="btn btn-sm btn-outline-danger">删除</button>

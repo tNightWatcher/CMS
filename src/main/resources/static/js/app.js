@@ -5,6 +5,95 @@
 (function () {
     "use strict";
 
+
+    /* ---------------- 页签环境辅助（iframe 内页面调用父窗口页签管理器） ---------------- */
+
+    // 是否运行在工作台 iframe 内
+    function inWorkspace() {
+        try {
+            return window.parent && window.parent !== window && typeof window.parent.cmsOpenTabByUrl === "function";
+        } catch (e) {
+            return false;
+        }
+    }
+
+    /**
+     * 站内跳转：在工作台内时由父窗口页签承载，独立打开时退化为普通跳转。
+     * mode：open（新页签/激活已有页签，默认）| replace（替换当前页签地址）| temp（新建一次性页签）
+     */
+    window.cmsNavigate = function (url, mode, title) {
+        if (!url) {
+            return;
+        }
+        if (inWorkspace()) {
+            if (mode === "replace") {
+                window.parent.cmsReplaceCurrentTab(url, title);
+                return;
+            }
+            if (mode === "temp") {
+                window.parent.cmsOpenTempTab(url, title);
+                return;
+            }
+            window.parent.cmsOpenTabByUrl(url, title);
+            return;
+        }
+        window.location.href = url;
+    };
+
+    // 刷新当前工作台页签（iframe 内页面保存/删除后调用）
+    window.cmsRefreshTab = function () {
+        if (inWorkspace()) {
+            window.parent.cmsReloadCurrent();
+        } else {
+            window.location.reload();
+        }
+    };
+
+    // 返回工作台首页（关闭全部页签）
+    window.cmsBackHome = function () {
+        if (inWorkspace()) {
+            window.parent.cmsGoHome();
+        } else {
+            window.location.href = "/";
+        }
+    };
+
+    // 关闭当前页签
+    window.cmsCloseCurrentTab = function () {
+        if (inWorkspace()) {
+            window.parent.cmsCloseCurrent();
+        } else {
+            window.location.href = "/";
+        }
+    };
+
+    /**
+     * 绑定页签内链接：<a data-nav="open|replace|temp" href="/xxx">
+     *  - open（默认）：新开或激活对应页签（列表 -> 详情/编辑 等）
+     *  - replace：替换当前页签地址（返回列表等）
+     *  - temp：新建一次性页签（新增）
+     * 未设置 data-nav 的站内链接不做处理，保持 iframe 内普通跳转。
+     */
+    function bindTabLinks() {
+        if (!inWorkspace()) {
+            return;
+        }
+        document.addEventListener("click", function (e) {
+            const a = e.target.closest ? e.target.closest("a[data-nav]") : null;
+            if (!a) {
+                return;
+            }
+            const href = a.getAttribute("href");
+            if (!href || href.charAt(0) !== "/" || href.indexOf("//") === 0) {
+                return;
+            }
+            e.preventDefault();
+            window.cmsNavigate(href, a.getAttribute("data-nav"));
+        });
+    }
+
+    document.addEventListener("DOMContentLoaded", bindTabLinks);
+
     /* ---------------- 通用工具 ---------------- */
 
     // 统一请求封装：解析 Result<T>，非 0 视为业务失败
@@ -144,7 +233,7 @@
                 headers: {"Content-Type": "application/json"},
                 body: JSON.stringify(payload)
             });
-            window.location.href = "/invoices/" + saved.id;
+            cmsNavigate("/invoices/" + saved.id, "replace");
         } catch (e) {
             cmsToast(e.message, "danger");
         }
@@ -281,7 +370,7 @@
                 headers: {"Content-Type": "application/json"},
                 body: JSON.stringify(payload)
             });
-            window.location.href = "/contracts/" + saved.id;
+            cmsNavigate("/contracts/" + saved.id, "replace");
         } catch (e) {
             cmsToast(e.message, "danger");
         }
@@ -301,7 +390,7 @@
                 body: formData
             });
             cmsToast("附件上传成功", "success");
-            window.location.reload();
+            cmsRefreshTab();
         } catch (e) {
             cmsToast(e.message, "danger");
             input.value = "";
@@ -315,7 +404,7 @@
         try {
             await cmsRequest("/api/contracts/" + contractId + "/attachments/" + status, {method: "DELETE"});
             cmsToast("附件已删除", "success");
-            window.location.reload();
+            cmsRefreshTab();
         } catch (e) {
             cmsToast(e.message, "danger");
         }
@@ -323,24 +412,61 @@
 
     /* ---------------- 删除确认（发票 / 合同） ---------------- */
 
-    window.confirmDeleteInvoice = function (event, id) {
-        if (!confirm("确认删除该发票？删除后其商品明细一并删除，已关联的合同将自动解除关联。")) {
-            event.preventDefault();
-            return false;
-        }
-        return true;
-    };
-
-    window.confirmDeleteContract = function (event, id, invoiceNo) {
-        let msg = "确认删除该合同？删除后其所有状态的附件一并删除。";
-        if (invoiceNo) {
-            msg = "该合同已关联发票 " + invoiceNo + "，删除后将自动解除关联。\n" + msg;
-        }
+    /**
+     * 页签内表单删除：确认后以 fetch 提交，成功后刷新/关闭对应页签。
+     * 独立打开页面时退化为普通表单提交（由表单默认行为完成跳转）。
+     */
+    window.confirmDeleteInvoice = function (event, form) {
+        const msg = "确认删除该发票？删除后其商品明细一并删除，已关联的合同将自动解除关联。";
         if (!confirm(msg)) {
             event.preventDefault();
             return false;
         }
-        return true;
+        if (!inWorkspace()) {
+            return true;
+        }
+        event.preventDefault();
+        fetch(form.action, {method: "POST", credentials: "same-origin"}).then(function (resp) {
+            if (!resp.ok) {
+                cmsToast("删除失败（HTTP " + resp.status + "）", "danger");
+                return;
+            }
+            // 详情页删除后关闭当前页签，列表页删除后刷新当前页签
+            if (/^\/invoices\/\d+/.test(window.location.pathname)) {
+                window.cmsCloseCurrentTab();
+            } else {
+                window.cmsRefreshTab();
+            }
+        }).catch(function (e) {
+            cmsToast("删除失败：" + e.message, "danger");
+        });
+        return false;
+    };
+
+    window.confirmDeleteContract = function (event, form) {
+        const msg = "确认删除该合同？删除后其所有状态的附件一并删除，已关联的发票将自动解除关联。";
+        if (!confirm(msg)) {
+            event.preventDefault();
+            return false;
+        }
+        if (!inWorkspace()) {
+            return true;
+        }
+        event.preventDefault();
+        fetch(form.action, {method: "POST", credentials: "same-origin"}).then(function (resp) {
+            if (!resp.ok) {
+                cmsToast("删除失败（HTTP " + resp.status + "）", "danger");
+                return;
+            }
+            if (/^\/contracts\/\d+/.test(window.location.pathname)) {
+                window.cmsCloseCurrentTab();
+            } else {
+                window.cmsRefreshTab();
+            }
+        }).catch(function (e) {
+            cmsToast("删除失败：" + e.message, "danger");
+        });
+        return false;
     };
 
     /* ---------------- 关联合同弹窗 ---------------- */
@@ -424,7 +550,7 @@
                 headers: {"Content-Type": "application/json"},
                 body: JSON.stringify({contractId: contractId})
             });
-            window.location.reload();
+            cmsRefreshTab();
         } catch (e) {
             cmsToast(e.message, "danger");
         }
@@ -436,7 +562,7 @@
         }
         try {
             await cmsRequest("/api/invoices/" + invoiceId + "/contract", {method: "DELETE"});
-            window.location.reload();
+            cmsRefreshTab();
         } catch (e) {
             cmsToast(e.message, "danger");
         }

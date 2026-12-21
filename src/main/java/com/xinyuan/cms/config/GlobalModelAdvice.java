@@ -11,8 +11,23 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 @ControllerAdvice(basePackages = "com.xinyuan.cms.controller.page")
 public class GlobalModelAdvice {
 
+    /**
+     * 静态资源版本号：用于 app.css / app.js 的 URL 追加 ?v=xxx，避免浏览器缓存旧样式。
+     * <p>版本号取自应用启动时间，进程重启后自动变化，
+     * 前端改动无需手动清缓存即可生效。</p>
+     */
+    private static final String ASSET_VERSION = String.valueOf(System.currentTimeMillis());
+
     @ModelAttribute("currentUser")
     public AuthContext.CurrentUser currentUser() {
         return AuthContext.get();
+    }
+
+    /**
+     * 静态资源版本号，模板中通过 ${assetVersion} 读取。
+     */
+    @ModelAttribute("assetVersion")
+    public String assetVersion() {
+        return ASSET_VERSION;
     }
 }

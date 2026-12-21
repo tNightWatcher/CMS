@@ -2,12 +2,15 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head}"></head>
 <body>
-<nav th:replace="~{fragments/common :: navbar('invoices')}"></nav>
-
-<div class="container-fluid px-4">
+<div class="cms-page">
+    <div class="cms-page-breadcrumb">
+        <a th:href="@{/}">工作台</a>
+        <span class="sep">/</span>
+        <span th:text="${pageTitle} ?: ''">页面</span>
+    </div>
     <div class="page-header">
         <h4 th:text="${editing} ? '编辑发票' : '新增发票'">新增发票</h4>
-        <a class="btn btn-outline-secondary" th:href="@{/invoices}">返回列表</a>
+        <a data-nav="replace" class="btn btn-outline-secondary" th:href="@{/invoices}">返回列表</a>
     </div>
 
     <form id="invoiceForm" method="post" th:action="@{/invoices/save}"

@@ -60,6 +60,15 @@ public class ContractService {
         return com.xinyuan.cms.common.PageResult.of(list, total, page, size);
     }
 
+    /**
+     * 当前用户合同总数（工作台统计）。
+     */
+    public long countByCurrentUser() {
+        ContractMapper.ContractQuery q = new ContractMapper.ContractQuery();
+        q.setUserId(CurrentUser.requireUserId());
+        return contractMapper.count(q);
+    }
+
     public Contract getById(Long id) {
         Contract contract = contractMapper.selectById(id);
         if (contract == null) {

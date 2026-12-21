@@ -2,12 +2,15 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head}"></head>
 <body>
-<nav th:replace="~{fragments/common :: navbar('contracts')}"></nav>
-
-<div class="container-fluid px-4">
+<div class="cms-page">
+    <div class="cms-page-breadcrumb">
+        <a th:href="@{/}">工作台</a>
+        <span class="sep">/</span>
+        <span th:text="${pageTitle} ?: ''">页面</span>
+    </div>
     <div class="page-header">
         <h4>合同管理</h4>
-        <a class="btn btn-primary" th:href="@{/contracts/new}">新增合同</a>
+        <a data-nav="open" class="btn btn-primary" th:href="@{/contracts/new}">新增合同</a>
     </div>
 
     <!-- 筛选 -->
@@ -74,7 +77,7 @@
                 </tr>
                 <tr th:each="c : ${page.list}">
                     <td th:text="${c.id}">1</td>
-                    <td class="text-ellipsis"><a th:href="@{/contracts/{id}(id=${c.id})}" th:text="${c.partyA}">甲方</a></td>
+                    <td class="text-ellipsis"><a data-nav="open" th:href="@{/contracts/{id}(id=${c.id})}" th:text="${c.partyA}">甲方</a></td>
                     <td class="text-ellipsis" th:text="${c.partyB}">乙方</td>
                     <td class="amount" th:text="${c.totalAmount}">0.00</td>
                     <td th:text="${c.contractDate}">2026-12-20</td>
@@ -87,10 +90,10 @@
                     </td>
                     <td th:text="${c.createTime}">-</td>
                     <td class="text-center text-nowrap">
-                        <a class="btn btn-sm btn-outline-secondary" th:href="@{/contracts/{id}(id=${c.id})}">详情</a>
-                        <a class="btn btn-sm btn-outline-primary" th:href="@{/contracts/{id}/edit(id=${c.id})}">编辑</a>
+                        <a data-nav="open" class="btn btn-sm btn-outline-secondary" th:href="@{/contracts/{id}(id=${c.id})}">详情</a>
+                        <a data-nav="open" class="btn btn-sm btn-outline-primary" th:href="@{/contracts/{id}/edit(id=${c.id})}">编辑</a>
                         <form class="d-inline" method="post" th:action="@{/contracts/{id}/delete(id=${c.id})}"
-                              onsubmit="return confirmDeleteContract(event)">
+                              onsubmit="return confirmDeleteContract(event, this)">
                             <button type="submit" class="btn btn-sm btn-outline-danger">删除</button>
                         </form>
                     </td>

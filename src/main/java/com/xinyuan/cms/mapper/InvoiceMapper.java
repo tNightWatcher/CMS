@@ -28,6 +28,11 @@ public interface InvoiceMapper {
 
     long count(@Param("q") InvoiceQuery query);
 
+    /**
+     * 统计某用户名下已关联合同的发票数（工作台首页使用）。
+     */
+    long countLinkedByUserId(@Param("userId") Long userId);
+
     List<Invoice> selectPage(@Param("q") InvoiceQuery query,
                              @Param("offset") int offset,
                              @Param("size") int size);

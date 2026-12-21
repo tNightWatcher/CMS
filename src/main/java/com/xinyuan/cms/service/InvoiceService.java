@@ -67,6 +67,22 @@ public class InvoiceService {
         return com.xinyuan.cms.common.PageResult.of(list, total, page, size);
     }
 
+    /**
+     * 当前用户发票总数（工作台统计）。
+     */
+    public long countByCurrentUser() {
+        InvoiceMapper.InvoiceQuery q = new InvoiceMapper.InvoiceQuery();
+        q.setUserId(CurrentUser.requireUserId());
+        return invoiceMapper.count(q);
+    }
+
+    /**
+     * 当前用户已关联合同的发票数（工作台统计）。
+     */
+    public long countLinkedByCurrentUser() {
+        return invoiceMapper.countLinkedByUserId(CurrentUser.requireUserId());
+    }
+
     public Invoice getById(Long id) {
         Invoice invoice = invoiceMapper.selectById(id);
         if (invoice == null) {

@@ -132,6 +132,7 @@ PowerShell 配置示例（`User` 级别）：
 - **上传限制**：Spring 层 20MB / 30MB 兜底；附件业务层限制 3M（`app.attachment.max-size-bytes=3145728`）
 - **存储开关**：`app.storage.type=local|oss`，新上传走当前开关；读取历史附件按其记录的 `storage_type`
 - **日志**：Logback（Spring Boot 4.2 默认），配置文件 `src/main/resources/logback-spring.xml`
+- **工作台页签上限**：`app.ui.max-tabs=${UI_MAX_TABS:10}`，右侧可同时打开的页签数量（系统参数，可用环境变量 `UI_MAX_TABS` 覆盖，非法值按 1 处理）
 
 ## 日志配置
 
@@ -215,8 +216,19 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 页面路由：
 
 - 认证：`/login`、`/register`、`POST /logout`
+- 工作台：`/`（左侧菜单 + 右侧内容区首页）、`/workspace`（页签入口页，`?url=/invoices` 可直接打开指定业务页签）
 - 发票：`/invoices`（列表）、`/invoices/new`、`/invoices/{id}`、`/invoices/{id}/edit`、`/invoices/import`
 - 合同：`/contracts`（列表）、`/contracts/new`、`/contracts/{id}`、`/contracts/{id}/edit`
+
+### 工作台界面
+
+- **布局**：左侧菜单栏（`fragments/sidebar.html`，菜单由 `MenuService` 按 `MenuKey` 组装）+ 右侧（顶部 header + tab 行 + iframe 内容区）
+- **多页签**：点击左侧菜单在右侧打开/激活页签（`static/js/tabs.js`），支持切换、单个关闭、关闭其他、关闭全部、刷新；同一菜单/地址重复点击只激活不新建
+- **页签上限**：由 `app.ui.max-tabs` 下发到页面 `#cmsMaxTabs[data-max-tabs]`，超限时提示先关闭部分页签
+- **新增菜单**：在 `enums/MenuKey` 增加枚举项，并在 `service/MenuService#buildMenuGroups` 登记分组与地址即可，模板与脚本无需改动
+- **页签内跳转**：模板链接加 `data-nav="open|replace|temp"`（open 新开/激活页签、replace 替换当前页签、temp 新建一次性页签），由 `app.js` 委托给父窗口页签管理器处理
+- **图标规范**：所有内联 SVG 必须带 `width`/`height` 属性（`MenuService#icon` 与模板中的 `<svg>`），并由 `app.css` 顶部的 `svg` 基线规则兜底。内联 SVG 缺少尺寸属性时浏览器默认按 300x150 渲染，会撑破布局
+- **静态资源版本号**：`app.css` / `app.js` / `tabs.js` 的 URL 由 `GlobalModelAdvice#assetVersion`（应用启动时间戳）追加 `?v=xxx`，浏览器不会复用旧缓存的样式或脚本，改前端后重启即可生效
 
 ### 业务错误码
 

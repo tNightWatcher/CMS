@@ -1,7 +1,9 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-<!-- 公共导航栏 -->
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<!-- 公共片段（仅片段定义，本文件不单独渲染） -->
 <body>
+
+<!-- 顶部导航栏：仅给脱离工作台框架的独立页面（如错误页）使用 -->
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4" th:fragment="navbar(active)">
     <div class="container-fluid px-4">
         <a class="navbar-brand fw-bold" th:href="@{/}">合同管理平台</a>

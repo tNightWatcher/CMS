@@ -1,20 +1,24 @@
 package com.xinyuan.cms.controller.page;
 
 import com.xinyuan.cms.common.PageResult;
+import com.xinyuan.cms.config.UiProperties;
 import com.xinyuan.cms.dto.ContractDTO;
 import com.xinyuan.cms.dto.InvoiceDTO;
 import com.xinyuan.cms.dto.InvoiceItemDTO;
 import com.xinyuan.cms.entity.Contract;
 import com.xinyuan.cms.entity.Invoice;
 import com.xinyuan.cms.enums.ContractStatus;
+import com.xinyuan.cms.enums.MenuKey;
 import com.xinyuan.cms.mapper.ContractMapper;
 import com.xinyuan.cms.mapper.InvoiceMapper;
 import com.xinyuan.cms.service.ContractService;
 import com.xinyuan.cms.service.InvoiceService;
+import com.xinyuan.cms.service.MenuService;
 import com.xinyuan.cms.vo.InvoiceDetailVO;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -40,17 +44,53 @@ public class PageController {
 
     private final InvoiceService invoiceService;
     private final ContractService contractService;
+    private final MenuService menuService;
+    private final UiProperties uiProperties;
 
-    public PageController(InvoiceService invoiceService, ContractService contractService) {
+    public PageController(InvoiceService invoiceService,
+                          ContractService contractService,
+                          MenuService menuService,
+                          UiProperties uiProperties) {
         this.invoiceService = invoiceService;
         this.contractService = contractService;
+        this.menuService = menuService;
+        this.uiProperties = uiProperties;
     }
 
     // ==================== 首页 ====================
 
+    /**
+     * 工作台首页：直接渲染，不经过页签框架。
+     */
     @GetMapping("/")
-    public String index() {
-        return "redirect:/invoices";
+    public String index(Model model) {
+        model.addAttribute("invoiceTotal", invoiceService.countByCurrentUser());
+        model.addAttribute("contractTotal", contractService.countByCurrentUser());
+        model.addAttribute("linkedInvoiceCount", invoiceService.countLinkedByCurrentUser());
+        prepareShell(model, MenuKey.DASHBOARD.getKey(), "工作台", "");
+        return "index";
+    }
+
+    /**
+     * 工作台首页（显式地址，便于从其它页面跳回）。
+     */
+    @GetMapping("/index")
+    public String indexAlias(Model model) {
+        return index(model);
+    }
+
+    // ==================== 页签框架入口 ====================
+
+    /**
+     * 页签入口页：/workspace 由工作台主框架承载，
+     * 前端从 #cmsMaxTabs 读取页签上限，并按需打开页签。
+     * 直接访问 /workspace?url=/invoices 时，自动打开对应业务页签。
+     */
+    @GetMapping("/workspace")
+    public String workspace(@RequestParam(required = false) String url, Model model) {
+        prepareShell(model, null, "工作台", "");
+        model.addAttribute("initialUrl", url == null || url.isBlank() ? "" : url);
+        return "workspace";
     }
 
     // ==================== 发票页面 ====================
@@ -95,6 +135,7 @@ public class PageController {
         model.addAttribute("invoiceType", invoiceType);
         model.addAttribute("invoiceStatus", invoiceStatus);
         model.addAttribute("issuer", issuer);
+        prepareShell(model, MenuKey.INVOICE_LIST.getKey(), "发票管理", "查询、编辑与导入发票");
         return "invoice/list";
     }
 
@@ -106,6 +147,7 @@ public class PageController {
         model.addAttribute("invoiceDateText", "");
         model.addAttribute("items", new ArrayList<InvoiceItemDTO>());
         model.addAttribute("editing", false);
+        prepareShell(model, MenuKey.INVOICE_NEW.getKey(), "新增发票", "手工录入一张发票");
         return "invoice/form";
     }
 
@@ -156,6 +198,7 @@ public class PageController {
         model.addAttribute("items", items);
         model.addAttribute("editing", true);
         model.addAttribute("invoiceId", id);
+        prepareShell(model, MenuKey.INVOICE_LIST.getKey(), "编辑发票", "数电发票号码不可修改");
         return "invoice/form";
     }
 
@@ -227,6 +270,7 @@ public class PageController {
         model.addAttribute("invoice", detail);
         model.addAttribute("contractStatusLabel",
                 detail.getContract() == null ? "" : ContractStatus.labelOf(detail.getContract().getStatus()));
+        prepareShell(model, MenuKey.INVOICE_LIST.getKey(), "发票详情", "发票信息、商品明细与关联合同");
         return "invoice/detail";
     }
 
@@ -249,7 +293,8 @@ public class PageController {
     }
 
     @GetMapping("/invoices/import")
-    public String invoiceImportPage() {
+    public String invoiceImportPage(Model model) {
+        prepareShell(model, MenuKey.INVOICE_IMPORT.getKey(), "批量导入", "上传 Excel 批量导入发票");
         return "invoice/import";
     }
 
@@ -289,6 +334,7 @@ public class PageController {
         model.addAttribute("contractDateEnd", contractDateEnd);
         model.addAttribute("status", status);
         model.addAttribute("statuses", ContractStatus.values());
+        prepareShell(model, MenuKey.CONTRACT_LIST.getKey(), "合同管理", "合同台账与盖章附件");
         return "contract/list";
     }
 
@@ -298,6 +344,7 @@ public class PageController {
         model.addAttribute("contractId", null);
         model.addAttribute("editing", false);
         model.addAttribute("statuses", ContractStatus.values());
+        prepareShell(model, MenuKey.CONTRACT_NEW.getKey(), "新增合同", "上传合同文件自动解析并录入");
         return "contract/form";
     }
 
@@ -314,6 +361,7 @@ public class PageController {
         model.addAttribute("contractId", id);
         model.addAttribute("editing", true);
         model.addAttribute("statuses", ContractStatus.values());
+        prepareShell(model, MenuKey.CONTRACT_LIST.getKey(), "编辑合同", "修改合同信息与状态");
         return "contract/form";
     }
 
@@ -346,6 +394,7 @@ public class PageController {
         model.addAttribute("contract", detail);
         model.addAttribute("statuses", ContractStatus.values());
         model.addAttribute("statusLabel", ContractStatus.labelOf(detail.getStatus()));
+        prepareShell(model, MenuKey.CONTRACT_LIST.getKey(), "合同详情", "合同信息、盖章附件与关联发票");
         return "contract/detail";
     }
 
@@ -356,6 +405,25 @@ public class PageController {
     }
 
     // ==================== 辅助方法 ====================
+
+    /**
+     * 页签上限由配置项 app.ui.max-tabs 决定，所有页面都可读取。
+     */
+    @ModelAttribute("maxTabs")
+    public int maxTabs() {
+        return uiProperties.effectiveMaxTabs();
+    }
+
+    /**
+     * 为工作台框架准备公共模型属性：左侧菜单、当前菜单高亮、页面标题。
+     * 业务页面（iframe 内）只用于高亮与标题，主框架（index / workspace）还会渲染菜单。
+     */
+    private void prepareShell(Model model, String activeMenu, String pageTitle, String pageSubtitle) {
+        model.addAttribute("menuGroups", menuService.buildMenuGroups(activeMenu));
+        model.addAttribute("activeMenu", activeMenu);
+        model.addAttribute("pageTitle", pageTitle);
+        model.addAttribute("pageSubtitle", pageSubtitle);
+    }
 
     private int totalPages(PageResult<?> page) {
         if (page.getSize() <= 0) {

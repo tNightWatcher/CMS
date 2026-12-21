@@ -2,17 +2,17 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head}"></head>
 <body>
-<nav th:replace="~{fragments/common :: navbar('')}"></nav>
 
-<div class="container py-5">
+<div class="cms-page"><div class="container py-5">
     <div class="card">
         <div class="card-body text-center py-5">
             <div class="display-6 mb-3">操作未完成</div>
             <p class="text-muted mb-1" th:text="${message}">系统异常，请稍后重试</p>
             <p class="text-muted small mb-4" th:if="${path != null}" th:text="'请求路径：' + ${path}"></p>
-            <a class="btn btn-primary" th:href="@{/invoices}">返回首页</a>
+            <a class="btn btn-primary" th:href="@{/}">返回首页</a>
         </div>
     </div>
+</div>
 </div>
 
 <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>

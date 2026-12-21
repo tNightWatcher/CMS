@@ -1,24 +1,530 @@
-/* 合同管理平台 自定义样式（在 Bootstrap 5 之上做少量补充） */
+/* ============================================================
+   合同管理平台 - 工作台样式
+   结构：左侧菜单栏 + 右侧（顶部 header + tab 行 + 内容区）
+   ============================================================ */
+
+:root {
+    --cms-sidebar-width: 208px;
+    --cms-sidebar-width-collapsed: 56px;
+    --cms-sidebar-bg: #1f2a3d;
+    --cms-sidebar-bg-hover: #2a3a54;
+    --cms-sidebar-bg-active: #2f7fe0;
+    --cms-sidebar-text: #c3cddb;
+    --cms-sidebar-text-active: #ffffff;
+    --cms-header-height: 52px;
+    --cms-tabbar-height: 40px;
+    --cms-body-bg: #f2f4f7;
+    --cms-border: #e3e6ea;
+    --cms-primary: #2f7fe0;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+/* ============================================================
+   内联 SVG 图标基线
+   - 内联 SVG 没有 width/height 属性时，浏览器默认尺寸为 300x150，
+     在 flex 容器中会撑破布局（表现为「图标巨大、样式丢失」）。
+   - 这里给所有内联图标一个 16px 的默认尺寸与描边样式兜底；
+     后续更精细的规则（菜单 16px、工具按钮 17px 等）会覆盖它。
+   ============================================================ */
+svg {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vertical-align: middle;
+}
+
+html,
+body {
+    height: 100%;
+}
 
 body {
-    background-color: #f5f6f8;
+    margin: 0;
+    background-color: var(--cms-body-bg);
     font-size: 14px;
+    color: #212529;
+    overflow: hidden;
 }
 
-.navbar-brand {
+/* ==================== 工作台主框架 ==================== */
+
+.cms-shell {
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+}
+
+/* ---------- 左侧菜单栏 ---------- */
+
+.cms-sidebar {
+    width: var(--cms-sidebar-width);
+    flex: 0 0 var(--cms-sidebar-width);
+    background-color: var(--cms-sidebar-bg);
+    color: var(--cms-sidebar-text);
+    display: flex;
+    flex-direction: column;
+    transition: width 0.18s ease, flex-basis 0.18s ease;
+    overflow: hidden;
+}
+
+.cms-sidebar.is-collapsed {
+    width: var(--cms-sidebar-width-collapsed);
+    flex-basis: var(--cms-sidebar-width-collapsed);
+}
+
+.cms-sidebar-brand {
+    height: var(--cms-header-height);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0 0.9rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    flex: 0 0 auto;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.cms-sidebar-brand .brand-mark {
+    width: 26px;
+    height: 26px;
+    flex: 0 0 26px;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #3f8ef0 0%, #2f7fe0 100%);
+    color: #fff;
+    font-weight: 700;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cms-sidebar-brand .brand-text {
+    color: #fff;
+    font-weight: 600;
+    font-size: 14.5px;
     letter-spacing: 0.5px;
 }
+
+.cms-sidebar-nav {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 0.5rem 0 1rem;
+}
+
+.cms-sidebar-nav::-webkit-scrollbar {
+    width: 4px;
+}
+
+.cms-sidebar-nav::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.16);
+    border-radius: 2px;
+}
+
+.cms-menu-group-title {
+    padding: 0.75rem 1rem 0.35rem;
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: rgba(255, 255, 255, 0.38);
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.cms-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.55rem 1rem;
+    color: var(--cms-sidebar-text);
+    text-decoration: none;
+    font-size: 13.5px;
+    border-left: 3px solid transparent;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.cms-menu-item:hover {
+    background-color: var(--cms-sidebar-bg-hover);
+    color: #fff;
+    text-decoration: none;
+}
+
+.cms-menu-item.is-active {
+    background-color: var(--cms-sidebar-bg-active);
+    color: var(--cms-sidebar-text-active);
+    border-left-color: #8fc4ff;
+}
+
+.cms-menu-item .cms-menu-icon {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.85;
+}
+
+.cms-menu-item .cms-menu-icon svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.cms-menu-item .cms-menu-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cms-sidebar.is-collapsed .cms-menu-label,
+.cms-sidebar.is-collapsed .cms-menu-group-title,
+.cms-sidebar.is-collapsed .brand-text {
+    display: none;
+}
+
+.cms-sidebar.is-collapsed .cms-menu-item {
+    padding-left: 1.05rem;
+    padding-right: 1.05rem;
+}
+
+.cms-sidebar-footer {
+    flex: 0 0 auto;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 0.4rem 0;
+}
+
+.cms-sidebar-footer .cms-menu-item {
+    border-left-color: transparent;
+}
+
+/* ---------- 右侧主区 ---------- */
+
+.cms-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.cms-header {
+    height: var(--cms-header-height);
+    flex: 0 0 var(--cms-header-height);
+    background-color: #fff;
+    border-bottom: 1px solid var(--cms-border);
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0 1rem;
+}
+
+.cms-header-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #1f2733;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cms-header-sub {
+    font-size: 12px;
+    color: #8a919a;
+    white-space: nowrap;
+}
+
+.cms-header-spacer {
+    flex: 1 1 auto;
+}
+
+.cms-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    white-space: nowrap;
+}
+
+.cms-header-user {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: #4a5563;
+    font-size: 13px;
+}
+
+.cms-icon-btn {
+    width: 30px;
+    height: 30px;
+    border: none;
+    background: transparent;
+    color: #5a6472;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+}
+
+.cms-icon-btn:hover {
+    background-color: #eef1f5;
+    color: #1f2733;
+}
+
+.cms-icon-btn svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* ---------- tab 行 ---------- */
+
+.cms-tabbar {
+    height: var(--cms-tabbar-height);
+    flex: 0 0 var(--cms-tabbar-height);
+    background-color: #fff;
+    border-bottom: 1px solid var(--cms-border);
+    display: flex;
+    align-items: stretch;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+}
+
+.cms-tabbar::-webkit-scrollbar {
+    height: 4px;
+}
+
+.cms-tabbar::-webkit-scrollbar-thumb {
+    background: #d5dae1;
+    border-radius: 2px;
+}
+
+.cms-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0 0.7rem 0 0.85rem;
+    border-right: 1px solid var(--cms-border);
+    background-color: #f7f8fa;
+    color: #5a6472;
+    font-size: 13px;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    max-width: 220px;
+    position: relative;
+}
+
+.cms-tab:hover {
+    background-color: #eef2f7;
+    color: #1f2733;
+}
+
+.cms-tab.is-active {
+    background-color: #fff;
+    color: var(--cms-primary);
+    font-weight: 600;
+}
+
+.cms-tab.is-active::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background-color: var(--cms-primary);
+}
+
+.cms-tab .cms-tab-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cms-tab-close {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    border: none;
+    border-radius: 3px;
+    background: transparent;
+    color: #98a1ad;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cms-tab-close:hover {
+    background-color: #dfe4ea;
+    color: #4a5563;
+}
+
+.cms-tabbar-tools {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0 0.4rem;
+    border-left: 1px solid var(--cms-border);
+    background-color: #fff;
+}
+
+.cms-tabbar-tools .cms-icon-btn {
+    width: 26px;
+    height: 26px;
+}
+
+/* ---------- 内容区 ---------- */
+
+.cms-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    position: relative;
+    background-color: var(--cms-body-bg);
+    overflow: hidden;
+}
+
+/* 工作台首页内容层：绝对定位覆盖在内容区（位于 shell 之后），有页签时隐藏 */
+/* z-index 低于页签面板，保证即使脚本未及时隐藏，iframe 仍在上层可见 */
+#cmsHomeLayer {
+    position: absolute;
+    left: var(--cms-sidebar-width);
+    top: calc(var(--cms-header-height) + var(--cms-tabbar-height));
+    right: 0;
+    bottom: 0;
+    overflow-y: auto;
+    background-color: var(--cms-body-bg);
+    z-index: 0;
+}
+
+/* 首页层显示时才允许接收鼠标事件；隐藏时不拦截点击 */
+#cmsHomeLayer.is-hidden {
+    display: none;
+}
+
+.cms-panel {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    width: 100%;
+    height: 100%;
+    background-color: var(--cms-body-bg);
+    visibility: hidden;
+    opacity: 0;
+    /* 高于首页内容层（#cmsHomeLayer），避免被遮罩覆盖 */
+    z-index: 2;
+}
+
+.cms-panel.is-active {
+    visibility: visible;
+    opacity: 1;
+}
+
+.cms-empty-state {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    color: #8a919a;
+    text-align: center;
+    padding: 2rem;
+    /* 位于首页内容层之上 */
+    z-index: 3;
+}
+
+.cms-empty-state .cms-empty-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background-color: #e9edf2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cms-empty-state .cms-empty-icon svg {
+    width: 26px;
+    height: 26px;
+    fill: none;
+    stroke: #a9b2be;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* ==================== iframe 内页面样式 ==================== */
+
+.cms-page {
+    padding: 0.9rem 1rem 1.25rem;
+    min-height: 100%;
+}
+
+.cms-page-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 12px;
+    color: #8a919a;
+    margin-bottom: 0.6rem;
+    flex-wrap: wrap;
+}
+
+.cms-page-breadcrumb a {
+    color: #6b7684;
+    text-decoration: none;
+}
+
+.cms-page-breadcrumb a:hover {
+    color: var(--cms-primary);
+    text-decoration: underline;
+}
+
+.cms-page-breadcrumb .sep {
+    color: #c2c8d0;
+}
+
+/* ============================================================
+   通用组件（在 Bootstrap 之上补充）
+   ============================================================ */
 
 .page-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 1rem;
+    gap: 1rem;
+    margin-bottom: 0.9rem;
+    flex-wrap: wrap;
 }
 
 .page-header h4 {
     margin: 0;
     font-weight: 600;
+    font-size: 17px;
 }
 
 .table th {
@@ -51,14 +557,14 @@ body {
 
 .filter-card {
     background: #fff;
-    border: 1px solid #e3e6ea;
+    border: 1px solid var(--cms-border);
     border-radius: 0.5rem;
     padding: 1rem 1rem 0.25rem;
     margin-bottom: 1rem;
 }
 
 .card {
-    border: 1px solid #e3e6ea;
+    border: 1px solid var(--cms-border);
     border-radius: 0.5rem;
 }
 
@@ -93,9 +599,88 @@ body {
     cursor: pointer;
 }
 
-/* 登录 / 注册页 */
+/* 工作台首页卡片 */
+.cms-stat-card {
+    border: 1px solid var(--cms-border);
+    border-radius: 0.5rem;
+    background: #fff;
+    padding: 1rem 1.1rem;
+    height: 100%;
+}
+
+.cms-stat-card .stat-label {
+    font-size: 12.5px;
+    color: #8a919a;
+}
+
+.cms-stat-card .stat-value {
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+}
+
+.cms-stat-card .stat-hint {
+    font-size: 12px;
+    color: #a9b2be;
+}
+
+.cms-shortcut {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--cms-border);
+    border-radius: 0.5rem;
+    background: #fff;
+    text-decoration: none;
+    color: inherit;
+    transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.cms-shortcut:hover {
+    border-color: var(--cms-primary);
+    box-shadow: 0 2px 8px rgba(47, 127, 224, 0.12);
+    text-decoration: none;
+}
+
+.cms-shortcut .shortcut-icon {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    border-radius: 8px;
+    background-color: #eaf2fd;
+    color: var(--cms-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cms-shortcut .shortcut-icon svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.cms-shortcut .shortcut-title {
+    font-weight: 600;
+    font-size: 13.5px;
+}
+
+.cms-shortcut .shortcut-desc {
+    font-size: 12px;
+    color: #8a919a;
+}
+
+/* ==================== 登录 / 注册页 ==================== */
+
 .auth-page {
     background: linear-gradient(135deg, #f5f6f8 0%, #e9edf3 100%);
+    overflow: auto;
 }
 
 .auth-card {
@@ -108,8 +693,48 @@ body {
     color: #212529;
 }
 
-/* 移动端适配 */
+/* ==================== 移动端适配 ==================== */
+
+/* 移动端：侧边栏为抽屉，首页层不预留左侧宽度 */
 @media (max-width: 767.98px) {
+    #cmsHomeLayer {
+        left: 0;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .cms-sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        z-index: 1045;
+        transform: translateX(-100%);
+        transition: transform 0.18s ease;
+    }
+
+    .cms-sidebar.is-open {
+        transform: translateX(0);
+    }
+
+    .cms-sidebar.is-collapsed {
+        width: var(--cms-sidebar-width);
+        flex-basis: var(--cms-sidebar-width);
+    }
+
+    .cms-sidebar.is-collapsed .cms-menu-label,
+    .cms-sidebar.is-collapsed .cms-menu-group-title,
+    .cms-sidebar.is-collapsed .brand-text {
+        display: inline-block;
+    }
+
+    .cms-sidebar-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.42);
+        z-index: 1040;
+    }
+
     .page-header {
         flex-direction: column;
         align-items: flex-start;
@@ -118,5 +743,9 @@ body {
 
     .table-responsive {
         font-size: 13px;
+    }
+
+    .cms-header-sub {
+        display: none;
     }
 }

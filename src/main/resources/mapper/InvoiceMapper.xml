@@ -102,6 +102,11 @@
         <include refid="queryWhere"/>
     </select>
 
+    <select id="countLinkedByUserId" resultType="long">
+        SELECT COUNT(1) FROM invoice
+        WHERE user_id = #{userId} AND contract_id IS NOT NULL
+    </select>
+
     <select id="selectPage" resultType="com.xinyuan.cms.entity.Invoice">
         SELECT <include refid="columns"/> FROM invoice
         <include refid="queryWhere"/>

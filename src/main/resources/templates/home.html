@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<!-- 工作台首页内容（由主框架按需加载，不单独成页） -->
+<body>
+<div class="cms-page" id="cmsHomeContent" th:fragment="content">
+
+    <div class="page-header">
+        <h4>工作台</h4>
+        <div class="text-muted small"
+             th:text="'当前用户：' + (${currentUser != null} ? ${currentUser.displayName()} : '未登录')">当前用户</div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="cms-stat-card">
+                <div class="stat-label">发票总数</div>
+                <div class="stat-value" th:text="${invoiceTotal} ?: 0">0</div>
+                <div class="stat-hint">当前账号下的全部发票</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="cms-stat-card">
+                <div class="stat-label">合同总数</div>
+                <div class="stat-value" th:text="${contractTotal} ?: 0">0</div>
+                <div class="stat-hint">当前账号下的全部合同</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="cms-stat-card">
+                <div class="stat-label">已关联发票</div>
+                <div class="stat-value" th:text="${linkedInvoiceCount} ?: 0">0</div>
+                <div class="stat-hint">已与合同建立关联</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="cms-stat-card">
+                <div class="stat-label">页签上限</div>
+                <div class="stat-value" th:text="${maxTabs}">10</div>
+                <div class="stat-hint">可在右侧同时打开的页面数</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header fw-semibold">快捷入口</div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-12 col-md-6 col-lg-3">
+                    <a class="cms-shortcut" href="/invoices" data-onclick="cmsOpenMenu(this, event)"
+                       data-menu-key="invoiceList" data-menu-title="发票管理" data-menu-url="/invoices">
+                        <span class="shortcut-icon">
+                            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                                <path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9.5 12h6"/>
+                            </svg>
+                        </span>
+                        <span>
+                            <span class="shortcut-title d-block">发票管理</span>
+                            <span class="shortcut-desc">查询、编辑、导入发票</span>
+                        </span>
+                    </a>
+                </div>
+                <div class="col-12 col-md-6 col-lg-3">
+                    <a class="cms-shortcut" href="/invoices/new" data-onclick="cmsOpenMenu(this, event)"
+                       data-menu-key="invoiceNew" data-menu-title="新增发票" data-menu-url="/invoices/new">
+                        <span class="shortcut-icon">
+                            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                                <path d="M12 5v14M5 12h14"/>
+                            </svg>
+                        </span>
+                        <span>
+                            <span class="shortcut-title d-block">新增发票</span>
+                            <span class="shortcut-desc">手工录入一张发票</span>
+                        </span>
+                    </a>
+                </div>
+                <div class="col-12 col-md-6 col-lg-3">
+                    <a class="cms-shortcut" href="/contracts" data-onclick="cmsOpenMenu(this, event)"
+                       data-menu-key="contractList" data-menu-title="合同管理" data-menu-url="/contracts">
+                        <span class="shortcut-icon">
+                            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                                <path d="M5 3h9l5 5v13H5z"/><path d="M14 3v5h5"/><path d="M8.5 12.5h7"/>
+                            </svg>
+                        </span>
+                        <span>
+                            <span class="shortcut-title d-block">合同管理</span>
+                            <span class="shortcut-desc">合同台账与盖章附件</span>
+                        </span>
+                    </a>
+                </div>
+                <div class="col-12 col-md-6 col-lg-3">
+                    <a class="cms-shortcut" href="/contracts/new" data-onclick="cmsOpenMenu(this, event)"
+                       data-menu-key="contractNew" data-menu-title="新增合同" data-menu-url="/contracts/new">
+                        <span class="shortcut-icon">
+                            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                                <path d="M12 5v14M5 12h14"/>
+                            </svg>
+                        </span>
+                        <span>
+                            <span class="shortcut-title d-block">新增合同</span>
+                            <span class="shortcut-desc">上传文件自动解析合同</span>
+                        </span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+</body>
+</html>

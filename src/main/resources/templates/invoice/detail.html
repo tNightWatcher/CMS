@@ -2,14 +2,17 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head}"></head>
 <body>
-<nav th:replace="~{fragments/common :: navbar('invoices')}"></nav>
-
-<div class="container-fluid px-4">
+<div class="cms-page">
+    <div class="cms-page-breadcrumb">
+        <a th:href="@{/}">工作台</a>
+        <span class="sep">/</span>
+        <span th:text="${pageTitle} ?: ''">页面</span>
+    </div>
     <div class="page-header">
         <h4>发票详情</h4>
         <div class="d-flex gap-2">
-            <a class="btn btn-outline-secondary" th:href="@{/invoices}">返回列表</a>
-            <a class="btn btn-outline-primary" th:href="@{/invoices/{id}/edit(id=${invoice.id})}">编辑</a>
+            <a data-nav="replace" class="btn btn-outline-secondary" th:href="@{/invoices}">返回列表</a>
+            <a data-nav="open" class="btn btn-outline-primary" th:href="@{/invoices/{id}/edit(id=${invoice.id})}">编辑</a>
             <form method="post" th:action="@{/invoices/{id}/delete(id=${invoice.id})}"
                   onsubmit="return confirmDeleteInvoice(event, this)">
                 <button type="submit" class="btn btn-outline-danger">删除</button>
@@ -108,7 +111,7 @@
                     <div class="col-6 col-md-3"><div class="text-muted small">合同状态</div><div th:text="${contractStatusLabel}">-</div></div>
                 </div>
                 <div class="d-flex gap-2">
-                    <a class="btn btn-sm btn-outline-primary" th:href="@{/contracts/{id}(id=${invoice.contract.id})}">查看合同</a>
+                    <a data-nav="open" class="btn btn-sm btn-outline-primary" th:href="@{/contracts/{id}(id=${invoice.contract.id})}">查看合同</a>
                     <button type="button" class="btn btn-sm btn-outline-secondary" th:onclick="openContractCandidates([[${invoice.id}]])">更换关联</button>
                     <button type="button" class="btn btn-sm btn-outline-danger" th:onclick="unlinkContract([[${invoice.id}]])">取消关联</button>
                 </div>

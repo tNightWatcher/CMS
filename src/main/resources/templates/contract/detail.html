@@ -2,16 +2,19 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head}"></head>
 <body>
-<nav th:replace="~{fragments/common :: navbar('contracts')}"></nav>
-
-<div class="container-fluid px-4">
+<div class="cms-page">
+    <div class="cms-page-breadcrumb">
+        <a th:href="@{/}">工作台</a>
+        <span class="sep">/</span>
+        <span th:text="${pageTitle} ?: ''">页面</span>
+    </div>
     <div class="page-header">
         <h4>合同详情</h4>
         <div class="d-flex gap-2">
-            <a class="btn btn-outline-secondary" th:href="@{/contracts}">返回列表</a>
-            <a class="btn btn-outline-primary" th:href="@{/contracts/{id}/edit(id=${contract.id})}">编辑</a>
+            <a data-nav="replace" class="btn btn-outline-secondary" th:href="@{/contracts}">返回列表</a>
+            <a data-nav="open" class="btn btn-outline-primary" th:href="@{/contracts/{id}/edit(id=${contract.id})}">编辑</a>
             <form method="post" th:action="@{/contracts/{id}/delete(id=${contract.id})}"
-                  onsubmit="return confirmDeleteContract(event)">
+                  onsubmit="return confirmDeleteContract(event, this)">
                 <button type="submit" class="btn btn-outline-danger">删除</button>
             </form>
         </div>
@@ -61,14 +64,8 @@
                                         th:onclick="deleteAttachment([[${contract.id}]], [[${statusName}]])">删除</button>
                             </div>
                         </div>
-                        <div th:if="${slotAtts.isEmpty()}">
+                        <div th:if="${!#lists.contains(slotAtts.![contractStatus], statusName)}">
                             <span class="text-muted small">暂无附件</span>
-                        </div>
-                        <div th:if="${!slotAtts.isEmpty()}"
-                             th:with="matched=${slotAtts.stream().filter(a -&gt; a.contractStatus == statusName).toList()}">
-                            <div th:if="${matched.isEmpty()}">
-                                <span class="text-muted small">暂无附件</span>
-                            </div>
                         </div>
 
                         <div class="mt-2">
@@ -90,7 +87,7 @@
             <div th:if="${contract.invoice != null}">
                 <div class="row g-3">
                     <div class="col-6 col-md-3"><div class="text-muted small">数电发票号码</div>
-                        <a th:href="@{/invoices/{id}(id=${contract.invoice.id})}" th:text="${contract.invoice.invoiceNo}">-</a></div>
+                        <a data-nav="open" th:href="@{/invoices/{id}(id=${contract.invoice.id})}" th:text="${contract.invoice.invoiceNo}">-</a></div>
                     <div class="col-12 col-md-3"><div class="text-muted small">购买方名称</div><div th:text="${contract.invoice.buyerName} ?: '-'">-</div></div>
                     <div class="col-6 col-md-3"><div class="text-muted small">价税合计</div><div class="amount" th:text="${contract.invoice.totalAmount}">-</div></div>
                     <div class="col-6 col-md-3"><div class="text-muted small">开票日期</div><div th:text="${contract.invoice.invoiceDate}">-</div></div>

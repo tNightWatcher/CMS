@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<!--
+  工作台主框架（片段定义）
+  - shell：左侧菜单栏 + 右侧（header + tab 行 + iframe 内容区）
+  - 由 index.html（工作台首页）与 workspace.html（业务页签入口）共同引用
+-->
+<body>
+<div class="cms-shell" th:fragment="shell">
+
+    <!-- 左侧菜单栏 -->
+    <nav th:replace="~{fragments/sidebar :: sidebar}"></nav>
+
+    <!-- 右侧主区 -->
+    <div class="cms-main">
+
+        <!-- 顶部 header -->
+        <header class="cms-header">
+            <button type="button" class="cms-icon-btn d-md-none" onclick="cmsToggleSidebar(true)" title="菜单">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                    <path d="M4 6h16M4 12h16M4 18h16"/>
+                </svg>
+            </button>
+            <span class="cms-header-title" id="cmsHeaderTitle" th:text="${pageTitle} ?: '工作台'">工作台</span>
+            <span class="cms-header-sub" id="cmsHeaderSub" th:text="${pageSubtitle} ?: ''"></span>
+            <span class="cms-header-spacer"></span>
+            <div class="cms-header-actions">
+                <span class="cms-header-user" th:if="${currentUser != null}">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                         stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="8" r="3.5"/>
+                        <path d="M5 20c1.2-3.6 4-5.5 7-5.5s5.8 1.9 7 5.5"/>
+                    </svg>
+                    <span th:text="${currentUser.displayName()}">用户</span>
+                </span>
+                <form th:if="${currentUser != null}" method="post" th:action="@{/logout}" class="m-0">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">退出</button>
+                </form>
+            </div>
+        </header>
+
+        <!-- tab 行 -->
+        <div class="cms-tabbar" id="cmsTabbar">
+            <div class="cms-tabbar-tools">
+                <button type="button" class="cms-icon-btn" onclick="cmsReloadCurrentTab();" title="刷新当前页签">
+                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                        <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+                        <path d="M21 3v6h-6"/>
+                    </svg>
+                </button>
+                <button type="button" class="cms-icon-btn" onclick="cmsCloseOtherTabs();" title="关闭其他页签">
+                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                        <path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/>
+                    </svg>
+                </button>
+                <button type="button" class="cms-icon-btn" onclick="cmsCloseAllTabs();" title="关闭全部页签">
+                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                        <path d="M6 6l12 12M18 6L6 18"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- 内容区 -->
+        <main class="cms-content" id="cmsContent">
+<!--            <div class="cms-empty-state" id="cmsEmptyState">-->
+<!--                <span class="cms-empty-icon">-->
+<!--                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">-->
+<!--                        <rect x="3" y="4" width="18" height="16" rx="2"/>-->
+<!--                        <path d="M3 9h18M8 14h8"/>-->
+<!--                    </svg>-->
+<!--                </span>-->
+<!--                <div>请从左侧菜单选择功能</div>-->
+<!--                <div class="small">页签上限：<span th:text="${maxTabs}">10</span> 个</div>-->
+<!--            </div>-->
+        </main>
+    </div>
+</div>
+</body>
+</html>
