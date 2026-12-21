@@ -121,7 +121,7 @@ public class PageController {
         query.setInvoiceStatus(trimToNull(invoiceStatus));
         query.setIssuer(trimToNull(issuer));
 
-        PageResult<Invoice> result = invoiceService.page(query, page, size);
+        PageResult<Invoice> result = invoiceService.page(query, page, normalizeSize(size));
 
         model.addAttribute("page", result);
         model.addAttribute("totalPages", totalPages(result));
@@ -322,7 +322,7 @@ public class PageController {
         query.setContractDateEnd(contractDateEnd);
         query.setStatus(trimToNull(status));
 
-        PageResult<Contract> result = contractService.page(query, page, size);
+        PageResult<Contract> result = contractService.page(query, page, normalizeSize(size));
 
         model.addAttribute("page", result);
         model.addAttribute("totalPages", totalPages(result));
@@ -423,6 +423,19 @@ public class PageController {
         model.addAttribute("activeMenu", activeMenu);
         model.addAttribute("pageTitle", pageTitle);
         model.addAttribute("pageSubtitle", pageSubtitle);
+        model.addAttribute("pageSizeMax", uiProperties.effectivePageSizeMax());
+    }
+
+    /**
+     * 规范化分页条数：允许手动输入任意正整数（1 ~ pageSizeMax），
+     * 非法值（≤0）回退默认条数，超过上限按上限处理。
+     */
+    private int normalizeSize(int size) {
+        if (size < 1) {
+            return uiProperties.effectivePageSizeDefault();
+        }
+        int max = uiProperties.effectivePageSizeMax();
+        return Math.min(size, max);
     }
 
     private int totalPages(PageResult<?> page) {

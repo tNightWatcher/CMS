@@ -94,6 +94,60 @@
 
     document.addEventListener("DOMContentLoaded", bindTabLinks);
 
+    /**
+     * 标记「页签面板内页面」：业务页（iframe 文档）的 <html> 加 cms-panel-root，
+     * 由 app.css 兜底启用纵向滚动，避免内容超出可视区时底部被裁切。
+     * 独立打开（非 iframe）时不加，保持原行为。
+     */
+    function markPanelRoot() {
+        if (inWorkspace()) {
+            document.documentElement.classList.add("cms-panel-root");
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", markPanelRoot);
+
+    /**
+     * 列表页手动输入每页显示条数：
+     *  - 只接受正整数（1 ~ input.max，超过按上限处理），非法输入回退为当前页面条数；
+     *  - 与当前值相同则不重新加载；
+     *  - 携带当前所有查询条件（URL 查询串原样保留），替换 size 并回到第 1 页。
+     */
+    window.cmsChangePageSize = function (input) {
+        if (!input) {
+            return;
+        }
+        const current = parseInt(input.dataset.current || "", 10);
+        const max = parseInt(input.max || "", 10) || 500;
+        let value = parseInt(input.value, 10);
+
+        if (!Number.isFinite(value) || value < 1) {
+            value = Number.isFinite(current) && current > 0 ? current : 20;
+        }
+        if (value > max) {
+            value = max;
+            cmsToast("每页最多显示 " + max + " 条，已按上限查询", "warning");
+        }
+        input.value = value;
+
+        if (value === current) {
+            return;
+        }
+        const params = new URLSearchParams(window.location.search);
+        params.set("size", value);
+        params.delete("page");
+        const qs = params.toString();
+        window.location.href = window.location.pathname + (qs ? "?" + qs : "");
+    };
+
+    // 每页条数输入框：回车立即生效
+    window.cmsPageSizeKeydown = function (event, input) {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            window.cmsChangePageSize(input);
+        }
+    };
+
     /* ---------------- 通用工具 ---------------- */
 
     // 统一请求封装：解析 Result<T>，非 0 视为业务失败

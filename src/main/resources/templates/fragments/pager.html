@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<!--
+  列表页底部「每页显示条数」输入框（公共片段）
+  用法：<th:block th:replace="~{fragments/pager :: sizeSelect}"></th:block>
+  依赖页面模型：page（PageResult）、pageSizeMax（最大条数上限，由 PageController#prepareShell 注入）
+  说明：
+    - 支持手动输入每页条数（1 ~ pageSizeMax），回车或失焦后生效，回到第 1 页；
+    - 所有筛选条件由当前页面 URL 查询串原样携带，无需每个列表页单独维护筛选参数。
+-->
+<body>
+<th:block th:fragment="sizeSelect">
+    <div class="cms-page-size d-flex align-items-center gap-2">
+        <label class="small text-muted mb-0 text-nowrap" for="pageSizeInput">每页</label>
+        <input id="pageSizeInput" type="number" class="form-control form-control-sm cms-page-size-input"
+               min="1" th:max="${pageSizeMax}" step="1" inputmode="numeric"
+               th:value="${page != null ? page.size : 20}"
+               th:attr="data-current=${page != null ? page.size : 20}"
+               onchange="cmsChangePageSize(this)"
+               onkeydown="cmsPageSizeKeydown(event, this)"
+               aria-label="每页显示条数">
+        <span class="small text-muted mb-0 text-nowrap">条</span>
+    </div>
+</th:block>
+</body>
+</html>

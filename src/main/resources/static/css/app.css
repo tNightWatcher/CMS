@@ -442,6 +442,34 @@ body {
     opacity: 1;
 }
 
+/* 面板内文档（各业务页）的纵向滚动条：默认细滚动条 + 悬停加深 */
+.cms-panel::-webkit-scrollbar {
+    width: 10px;
+}
+
+.cms-panel::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.cms-panel::-webkit-scrollbar-thumb {
+    background-color: #c9d0d8;
+    border-radius: 6px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+}
+
+.cms-panel::-webkit-scrollbar-thumb:hover {
+    background-color: #aab3bd;
+}
+
+/* 兜底：确保各业务页（iframe 文档）在内容超出时始终可纵向滚动，
+   不依赖浏览器对「html/body 高度 100% + overflow: hidden」的传播规则 */
+html.cms-panel-root,
+html.cms-panel-root body {
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
 .cms-empty-state {
     position: absolute;
     inset: 0;
@@ -575,6 +603,12 @@ body {
 
 .pagination .page-link {
     cursor: pointer;
+}
+
+/* 列表页底部「每页条数」输入框 */
+.cms-page-size-input {
+    width: 76px;
+    text-align: center;
 }
 
 .empty-state {
