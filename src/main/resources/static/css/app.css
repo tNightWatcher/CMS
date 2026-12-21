@@ -396,6 +396,73 @@ body {
     height: 26px;
 }
 
+/* ---------- 页签右键悬浮菜单 ---------- */
+
+.cms-tab-context-menu {
+    position: fixed;
+    z-index: 2000;
+    min-width: 148px;
+    padding: 5px 0;
+    background-color: #fff;
+    border: 1px solid var(--cms-border);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(31, 42, 61, 0.16), 0 2px 6px rgba(31, 42, 61, 0.08);
+    font-size: 13px;
+    color: #2c3542;
+    user-select: none;
+}
+
+.cms-tab-context-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px 7px 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    line-height: 1.4;
+}
+
+.cms-tab-context-item svg {
+    color: #8a94a3;
+    flex: 0 0 auto;
+}
+
+.cms-tab-context-item:hover,
+.cms-tab-context-item:focus-visible {
+    background-color: #eef4fc;
+    color: var(--cms-primary);
+    outline: none;
+}
+
+.cms-tab-context-item:hover svg,
+.cms-tab-context-item:focus-visible svg {
+    color: var(--cms-primary);
+}
+
+.cms-tab-context-item.is-disabled {
+    color: #b4bcc7;
+    cursor: not-allowed;
+}
+
+.cms-tab-context-item.is-disabled svg {
+    color: #c8ced8;
+}
+
+.cms-tab-context-item.is-disabled:hover,
+.cms-tab-context-item.is-disabled:focus-visible {
+    background-color: transparent;
+    color: #b4bcc7;
+}
+
+.cms-tab-context-item.is-disabled:hover svg,
+.cms-tab-context-item.is-disabled:focus-visible svg {
+    color: #c8ced8;
+}
+
+.cms-tab-context-item + .cms-tab-context-item {
+    border-top: 1px solid #f0f2f5;
+}
+
 /* ---------- 内容区 ---------- */
 
 .cms-content {

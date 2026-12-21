@@ -226,6 +226,7 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 - **页签去重**：发票/合同的新增、详情、编辑按「页面类别」各只占一个页签（`entityFamily`/`tabKeyFor` 映射为 `family:<类别>`）；同类页面打开另一条数据时原地顶替旧页签内容并激活
 - **页签上限**：由 `app.ui.max-tabs` 下发到页面 `#cmsMaxTabs[data-max-tabs]`，超限时提示先关闭部分页签
 - **新增菜单**：在 `enums/MenuKey` 增加枚举项，并在 `service/MenuService#buildMenuGroups` 登记分组与地址即可，模板与脚本无需改动
+- **页签右键菜单**：在页签上点右键弹出悬浮菜单，可选「刷新 / 关闭当前页签 / 关闭左侧页签 / 关闭右侧页签 / 关闭所有页签」，操作对象为右键的那个页签（无对应页签时左侧/右侧项置灰）
 - **页签内跳转**：模板链接加 `data-nav="open|replace|temp"`（open 新开/激活页签、replace 替换当前页签、temp 新建一次性页签），由 `app.js` 委托给父窗口页签管理器处理
 - **图标规范**：所有内联 SVG 必须带 `width`/`height` 属性（`MenuService#icon` 与模板中的 `<svg>`），并由 `app.css` 顶部的 `svg` 基线规则兜底。内联 SVG 缺少尺寸属性时浏览器默认按 300x150 渲染，会撑破布局
 - **静态资源版本号**：`app.css` / `app.js` / `tabs.js` 的 URL 由 `GlobalModelAdvice#assetVersion`（应用启动时间戳）追加 `?v=xxx`，浏览器不会复用旧缓存的样式或脚本，改前端后重启即可生效

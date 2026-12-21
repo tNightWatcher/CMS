@@ -4,6 +4,7 @@
  * 职责：
  *  - 左侧菜单点击后在右侧内容区打开/激活一个页签（iframe 承载业务页面）
  *  - 页签支持切换、单独关闭、关闭其他、关闭全部、刷新
+ *  - 页签右键弹出悬浮菜单：刷新 / 关闭当前 / 关闭左侧 / 关闭右侧 / 关闭所有
  *  - 页签数量上限由后端下发的 app.ui.max-tabs 配置，超限时给出提示
  *  - 支持从 iframe 内页面发起导航（新建页签 / 刷新当前页签 / 改写当前页签）
  *
@@ -32,7 +33,9 @@
         /** 当前激活的页签 key */
         activeKey: null,
         /** 页签序号（用于 DOM id） */
-        seq: 0
+        seq: 0,
+        /** 页签右键菜单元素（懒创建） */
+        contextMenu: null
     };
 
     /* ---------------- 初始化 ---------------- */
@@ -353,6 +356,12 @@
         el.addEventListener("click", function () {
             activateTab(tab.key);
         });
+        // 右键：弹出页签操作菜单（阻止浏览器默认右键菜单）
+        el.addEventListener("contextmenu", function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            openContextMenu(tab, e.clientX, e.clientY);
+        });
         return el;
     }
 
@@ -521,6 +530,253 @@
         updateEmptyState();
     }
 
+    /**
+     * 关闭指定页签左侧的所有页签（保持 target 页签打开）。
+     */
+    function closeLeftTabs(key) {
+        const keys = Array.from(TabManager.tabs.keys());
+        const index = keys.indexOf(key);
+        if (index <= 0) {
+            return;
+        }
+        keys.slice(0, index).forEach(function (k) {
+            removeTabSilently(k);
+        });
+        afterBulkClose();
+    }
+
+    /**
+     * 关闭指定页签右侧的所有页签（保持 target 页签打开）。
+     */
+    function closeRightTabs(key) {
+        const keys = Array.from(TabManager.tabs.keys());
+        const index = keys.indexOf(key);
+        if (index < 0 || index >= keys.length - 1) {
+            return;
+        }
+        keys.slice(index + 1).forEach(function (k) {
+            removeTabSilently(k);
+        });
+        afterBulkClose();
+    }
+
+    /**
+     * 批量关闭时直接移除页签 DOM 与记录（不做逐个激活切换）。
+     */
+    function removeTabSilently(key) {
+        const tab = TabManager.tabs.get(key);
+        if (!tab) {
+            return;
+        }
+        tab.iframe.remove();
+        tab.el.remove();
+        TabManager.tabs.delete(key);
+    }
+
+    /**
+     * 批量关闭后修正激活态：原激活页签仍在则保持；否则激活剩余页签中离被关闭位置最近的一个，
+     * 没有剩余页签时回到工作台首页。
+     */
+    function afterBulkClose() {
+        if (TabManager.activeKey && TabManager.tabs.has(TabManager.activeKey)) {
+            activateTab(TabManager.activeKey);
+        } else {
+            const remaining = Array.from(TabManager.tabs.keys());
+            if (remaining.length) {
+                activateTab(remaining[remaining.length - 1]);
+            } else {
+                TabManager.activeKey = null;
+                setHeaderTitle("工作台");
+            }
+        }
+        updateEmptyState();
+    }
+
+    /* ---------------- 页签右键菜单 ---------------- */
+
+    /**
+     * 弹出页签悬浮菜单，菜单项：
+     *  - 刷新：刷新右键的页签（重新加载数据）
+     *  - 关闭当前：关闭右键的页签
+     *  - 关闭左侧 / 关闭右侧：关闭该页签左/右侧所有页签（无对应页签时禁用）
+     *  - 关闭所有：关闭当前打开的所有页签
+     */
+    function openContextMenu(tab, x, y) {
+        if (!tab || !TabManager.tabs.has(tab.key)) {
+            return;
+        }
+        const keys = Array.from(TabManager.tabs.keys());
+        const index = keys.indexOf(tab.key);
+        const hasLeft = index > 0;
+        const hasRight = index >= 0 && index < keys.length - 1;
+
+        const menu = ensureContextMenu();
+        // 记录右键目标页签与禁用状态
+        menu.setAttribute("data-tab-key", tab.key);
+        const items = menu.querySelectorAll(".cms-tab-context-item");
+        items.forEach(function (item) {
+            const action = item.getAttribute("data-action");
+            let disabled = false;
+            if (action === "closeLeft") {
+                disabled = !hasLeft;
+            } else if (action === "closeRight") {
+                disabled = !hasRight;
+            } else if (action === "closeAll") {
+                disabled = TabManager.tabs.size === 0;
+            }
+            item.classList.toggle("is-disabled", disabled);
+            item.setAttribute("aria-disabled", disabled ? "true" : "false");
+        });
+
+        // 先显示再按实际尺寸修正位置，避免贴边溢出
+        menu.style.display = "block";
+        menu.style.visibility = "hidden";
+        const rect = menu.getBoundingClientRect();
+        const vw = window.innerWidth || document.documentElement.clientWidth;
+        const vh = window.innerHeight || document.documentElement.clientHeight;
+        let left = x;
+        let top = y;
+        if (left + rect.width > vw - 4) {
+            left = Math.max(4, vw - rect.width - 4);
+        }
+        if (top + rect.height > vh - 4) {
+            top = Math.max(4, vh - rect.height - 4);
+        }
+        menu.style.left = left + "px";
+        menu.style.top = top + "px";
+        menu.style.visibility = "visible";
+    }
+
+    function ensureContextMenu() {
+        if (TabManager.contextMenu && document.body.contains(TabManager.contextMenu)) {
+            return TabManager.contextMenu;
+        }
+        const menu = document.createElement("div");
+        menu.className = "cms-tab-context-menu";
+        menu.setAttribute("role", "menu");
+        menu.setAttribute("aria-label", "页签操作");
+        menu.style.display = "none";
+
+        const defs = [
+            {action: "refresh", label: "刷新", icon: "M21 12a9 9 0 1 1-2.64-6.36 M21 3v6h-6"},
+            {action: "closeCurrent", label: "关闭当前页签", icon: "M6 6l12 12M18 6L6 18"},
+            {action: "closeLeft", label: "关闭左侧页签", icon: "M15 6l-6 6 6 6"},
+            {action: "closeRight", label: "关闭右侧页签", icon: "M9 6l6 6-6 6"},
+            {action: "closeAll", label: "关闭所有页签", icon: "M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"}
+        ];
+        defs.forEach(function (def) {
+            const item = document.createElement("div");
+            item.className = "cms-tab-context-item";
+            item.setAttribute("role", "menuitem");
+            item.setAttribute("tabindex", "0");
+            item.setAttribute("data-action", def.action);
+
+            const svgNs = "http://www.w3.org/2000/svg";
+            const svg = document.createElementNS(svgNs, "svg");
+            svg.setAttribute("viewBox", "0 0 24 24");
+            svg.setAttribute("width", "15");
+            svg.setAttribute("height", "15");
+            svg.setAttribute("aria-hidden", "true");
+            const path = document.createElementNS(svgNs, "path");
+            path.setAttribute("d", def.icon);
+            svg.appendChild(path);
+            item.appendChild(svg);
+
+            const label = document.createElement("span");
+            label.textContent = def.label;
+            item.appendChild(label);
+
+            item.addEventListener("click", function (e) {
+                e.stopPropagation();
+                handleContextAction(def.action);
+            });
+            item.addEventListener("keydown", function (e) {
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleContextAction(def.action);
+                }
+            });
+            menu.appendChild(item);
+        });
+
+        document.body.appendChild(menu);
+        TabManager.contextMenu = menu;
+
+        // 点击菜单外、按 Esc、窗口失焦/滚动时关闭菜单
+        document.addEventListener("mousedown", function (e) {
+            if (menu.style.display === "none") {
+                return;
+            }
+            if (menu.contains(e.target)) {
+                return;
+            }
+            hideContextMenu();
+        });
+        document.addEventListener("keydown", function (e) {
+            if (e.key === "Escape") {
+                hideContextMenu();
+            }
+        });
+        window.addEventListener("blur", hideContextMenu);
+        window.addEventListener("resize", hideContextMenu);
+        // 页签行横向滚动时菜单位置会失准，直接关闭
+        if (TabManager.tabbar) {
+            TabManager.tabbar.addEventListener("scroll", hideContextMenu, {passive: true});
+        }
+        return menu;
+    }
+
+    function hideContextMenu() {
+        if (TabManager.contextMenu) {
+            TabManager.contextMenu.style.display = "none";
+        }
+    }
+
+    /**
+     * 执行右键菜单动作；动作针对「右键的那个页签」，而不是当前激活页签。
+     */
+    function handleContextAction(action) {
+        const menu = TabManager.contextMenu;
+        const key = menu ? menu.getAttribute("data-tab-key") : null;
+        const tab = key ? TabManager.tabs.get(key) : null;
+        hideContextMenu();
+        if (!tab) {
+            return;
+        }
+        switch (action) {
+            case "refresh":
+                reloadTab(tab);
+                break;
+            case "closeCurrent":
+                closeTab(tab.key);
+                break;
+            case "closeLeft":
+                closeLeftTabs(tab.key);
+                break;
+            case "closeRight":
+                closeRightTabs(tab.key);
+                break;
+            case "closeAll":
+                closeAllTabs();
+                break;
+            default:
+                break;
+        }
+    }
+
+    /**
+     * 刷新指定页签（重新加载数据）。
+     */
+    function reloadTab(tab) {
+        if (!tab || !tab.iframe) {
+            return;
+        }
+        // 重新赋值 src 触发重载（使用页签记录的当前地址，包含 iframe 内跳转后的地址）
+        tab.iframe.src = tab.url;
+        // 同步激活态与左侧菜单高亮，避免非激活页签刷新后菜单仍指向旧页签
+        activateTab(tab.key);
+    }
+
     /* ---------------- 其它辅助 ---------------- */
 
     function reloadCurrentTab() {
@@ -528,12 +784,7 @@
         if (!tab) {
             return;
         }
-        // 重新赋值 src 触发重载（使用页签记录的当前地址，包含 iframe 内跳转后的地址）
-        tab.iframe.src = tab.url;
-        // 刷新后重新标记激活，避免 iframe 内跳转后丢失激活态
-        tab.iframe.classList.add("is-active");
-        tab.el.classList.add("is-active");
-        TabManager.activeKey = tab.key;
+        reloadTab(tab);
     }
 
     function updateEmptyState() {
@@ -762,7 +1013,10 @@
     window.cmsToggleSidebar = toggleSidebar;
     window.cmsReloadCurrentTab = reloadCurrentTab;
     window.cmsCloseOtherTabs = closeOtherTabs;
+    window.cmsCloseLeftTabs = closeLeftTabs;
+    window.cmsCloseRightTabs = closeRightTabs;
     window.cmsCloseAllTabs = closeAllTabs;
+    window.cmsHideTabContextMenu = hideContextMenu;
     window.cmsOpenTab = openTab;
     window.cmsOpenTabByUrl = openByUrl;
     window.cmsOpenTempTab = openTemp;
