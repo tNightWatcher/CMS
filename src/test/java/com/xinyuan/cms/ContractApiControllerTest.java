@@ -6,7 +6,6 @@ import com.xinyuan.cms.controller.api.ContractApiController;
 import com.xinyuan.cms.dto.ContractDTO;
 import com.xinyuan.cms.entity.Contract;
 import com.xinyuan.cms.entity.ContractAttachment;
-import com.xinyuan.cms.service.ContractParseService;
 import com.xinyuan.cms.service.ContractService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,13 +38,10 @@ class ContractApiControllerTest {
     @Mock
     private ContractService contractService;
 
-    @Mock
-    private ContractParseService contractParseService;
-
     private ContractApiController controller() {
         MockEnvironment env = new MockEnvironment();
         env.setProperty("app.attachment.max-size-bytes", "3145728");
-        return new ContractApiController(contractService, contractParseService, env);
+        return new ContractApiController(contractService, env);
     }
 
     @Test

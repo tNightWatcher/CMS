@@ -310,41 +310,6 @@
         return html;
     }
 
-    /* ---------------- 合同表单：上传解析 ---------------- */
-
-    window.parseContractFile = async function (input) {
-        if (!input.files.length) {
-            return;
-        }
-        const formData = new FormData();
-        formData.append("file", input.files[0]);
-
-        try {
-            const result = await cmsRequest("/api/contracts/parse", {method: "POST", body: formData});
-            fillContractForm(result);
-            if (result.warnings && result.warnings.length) {
-                cmsToast("解析完成，提示：" + result.warnings.join("；"), "warning");
-            } else {
-                cmsToast("解析完成，请核对表单内容", "success");
-            }
-        } catch (e) {
-            cmsToast("解析失败：" + e.message, "danger");
-        }
-    };
-
-    function fillContractForm(result) {
-        const setValue = function (id, value) {
-            const el = document.getElementById(id);
-            if (el && value !== null && value !== undefined && value !== "") {
-                el.value = value;
-            }
-        };
-        setValue("partyA", result.partyA);
-        setValue("partyB", result.partyB);
-        setValue("totalAmount", result.totalAmount);
-        setValue("contractDate", result.contractDate);
-    }
-
     /* ---------------- 合同表单提交 ---------------- */
 
     window.submitContractForm = async function (event) {

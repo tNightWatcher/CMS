@@ -11,7 +11,7 @@
 - **账号体系**：注册 / 登录 / 退出 / 当前用户；密码 BCrypt 哈希，会话令牌走 HttpOnly Cookie（页面）或 `Authorization: Bearer`（接口）
 - **数据隔离**：发票、合同按 `user_id` 强制过滤，非本人数据统一返回「资源不存在」
 - **发票管理**：列表多条件查询、详情（含商品明细）、手动新增 / 编辑 / 删除、批量导入 Excel（`.xls` / `.xlsx`）
-- **合同管理**：列表多条件查询、新增 / 编辑 / 删除、合同文件解析（`.doc` / `.docx` 自动提取甲方、乙方、金额、签订日期）
+- **合同管理**：列表多条件查询、新增 / 编辑（手动填写）/ 删除、盖章附件按状态上传与预览
 - **合同状态与附件**：`INITIAL`（未签订）/ `ONE_SEALED`（单方签订）/ `BOTH_SEALED`（双方签订），每个状态至多一个附件（≤ 3M，支持 doc/docx/pdf 及常见图片）
 - **合同 - 发票 1:1 关联**：发票侧关联 / 取消关联，并提供可选合同列表弹窗查询
 - **文件存储可切换**：本地磁盘（默认）或阿里云 OSS，通过配置开关切换，历史附件按各自记录的存储方式读取
@@ -207,7 +207,6 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 | POST | `/api/contracts` | 新增 |
 | PUT | `/api/contracts/{id}` | 编辑（允许任意状态切换 / 回退） |
 | DELETE | `/api/contracts/{id}` | 删除（已关联发票自动解绑，同时删除附件） |
-| POST | `/api/contracts/parse` | 解析合同文件（只返回，不落库） |
 | POST | `/api/contracts/{id}/attachments/{status}` | 上传附件（按状态，同状态覆盖） |
 | GET | `/api/contracts/{id}/attachments/{status}` | 下载 / 预览（`?download=true` 强制下载） |
 | DELETE | `/api/contracts/{id}/attachments/{status}` | 删除附件 |

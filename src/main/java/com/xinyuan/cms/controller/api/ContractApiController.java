@@ -5,12 +5,10 @@ import com.xinyuan.cms.common.ErrorCode;
 import com.xinyuan.cms.common.PageResult;
 import com.xinyuan.cms.common.Result;
 import com.xinyuan.cms.dto.ContractDTO;
-import com.xinyuan.cms.dto.ContractParseVO;
 import com.xinyuan.cms.entity.Contract;
 import com.xinyuan.cms.entity.ContractAttachment;
 import com.xinyuan.cms.enums.ContractStatus;
 import com.xinyuan.cms.mapper.ContractMapper;
-import com.xinyuan.cms.service.ContractParseService;
 import com.xinyuan.cms.service.ContractService;
 import com.xinyuan.cms.vo.ContractDetailVO;
 import jakarta.validation.Valid;
@@ -72,14 +70,11 @@ public class ContractApiController {
     }
 
     private final ContractService contractService;
-    private final ContractParseService contractParseService;
     private final org.springframework.core.env.Environment environment;
 
     public ContractApiController(ContractService contractService,
-                                 ContractParseService contractParseService,
                                  org.springframework.core.env.Environment environment) {
         this.contractService = contractService;
-        this.contractParseService = contractParseService;
         this.environment = environment;
     }
 
@@ -146,15 +141,7 @@ public class ContractApiController {
     }
 
     /**
-     * 2.6 解析合同文件（只返回，不落库）。
-     */
-    @PostMapping("/parse")
-    public Result<ContractParseVO> parse(@RequestParam("file") MultipartFile file) {
-        return Result.ok(contractParseService.parse(file));
-    }
-
-    /**
-     * 2.7 附件上传（按状态，同状态覆盖）。
+     * 2.6 附件上传（按状态，同状态覆盖）。
      */
     @PostMapping("/{id}/attachments/{status}")
     public Result<ContractAttachment> uploadAttachment(@PathVariable Long id,

@@ -13,22 +13,6 @@
         <a data-nav="replace" class="btn btn-outline-secondary" th:href="@{/contracts}">返回列表</a>
     </div>
 
-    <!-- 上传解析 -->
-    <div class="card mb-3">
-        <div class="card-header fw-semibold">上传合同文件解析（自动填充表单）</div>
-        <div class="card-body">
-            <div class="row g-2 align-items-end">
-                <div class="col-12 col-md-6">
-                    <label class="form-label">选择合同文件（.doc / .docx）</label>
-                    <input type="file" class="form-control" accept=".doc,.docx" onchange="parseContractFile(this)">
-                </div>
-                <div class="col-12 col-md-6">
-                    <div class="form-text mb-2">解析结果只用于填充表单，不会直接保存；请核对后点击「保存」。</div>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <form id="contractForm" method="post" th:action="@{/contracts/save}"
           th:attr="data-contract-id=${editing} ? ${contractId} : null"
           onsubmit="return submitContractForm(event)">
