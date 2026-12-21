@@ -429,6 +429,40 @@
         }
     };
 
+    /* ---------------- 发票附件上传（每张发票至多一个，重复上传覆盖） ---------------- */
+
+    window.uploadInvoiceAttachment = async function (invoiceId, input) {
+        if (!input || !input.files || !input.files.length) {
+            return;
+        }
+        const formData = new FormData();
+        formData.append("file", input.files[0]);
+        try {
+            await cmsRequest("/api/invoices/" + invoiceId + "/attachment", {
+                method: "POST",
+                body: formData
+            });
+            cmsToast("发票附件上传成功", "success");
+            cmsRefreshTab();
+        } catch (e) {
+            cmsToast(e.message, "danger");
+            input.value = "";
+        }
+    };
+
+    window.deleteInvoiceAttachment = async function (invoiceId) {
+        if (!confirm("确认删除该发票附件？删除后不可恢复。")) {
+            return;
+        }
+        try {
+            await cmsRequest("/api/invoices/" + invoiceId + "/attachment", {method: "DELETE"});
+            cmsToast("发票附件已删除", "success");
+            cmsRefreshTab();
+        } catch (e) {
+            cmsToast(e.message, "danger");
+        }
+    };
+
     /* ---------------- 删除确认（发票 / 合同） ---------------- */
 
     /**

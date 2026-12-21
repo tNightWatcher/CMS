@@ -1,18 +1,27 @@
 package com.xinyuan.cms.controller.api;
 
+import com.xinyuan.cms.common.BusinessException;
+import com.xinyuan.cms.common.ErrorCode;
 import com.xinyuan.cms.common.PageResult;
 import com.xinyuan.cms.common.Result;
 import com.xinyuan.cms.dto.ImportResultVO;
 import com.xinyuan.cms.dto.InvoiceDTO;
 import com.xinyuan.cms.dto.LinkContractDTO;
 import com.xinyuan.cms.entity.Invoice;
+import com.xinyuan.cms.entity.InvoiceAttachment;
 import com.xinyuan.cms.mapper.InvoiceMapper;
 import com.xinyuan.cms.service.InvoiceImportService;
 import com.xinyuan.cms.service.InvoiceService;
 import com.xinyuan.cms.vo.ContractCandidateVO;
 import com.xinyuan.cms.vo.InvoiceDetailVO;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,9 +33,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.InputStream;
 import java.math.BigDecimal;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * 发票管理 REST 接口（/api/invoices）。
@@ -36,12 +51,36 @@ import java.time.LocalDateTime;
 @RequestMapping("/api/invoices")
 public class InvoiceApiController {
 
+    private static final Logger log = LoggerFactory.getLogger(InvoiceApiController.class);
+
+    /** 发票附件类型白名单：仅文档与图片（不含 Excel） */
+    private static final Set<String> ALLOWED_ATTACHMENT_EXT =
+            Set.of(".doc", ".docx", ".pdf", ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp");
+
+    private static final Map<String, String> CONTENT_TYPES = new LinkedHashMap<>();
+
+    static {
+        CONTENT_TYPES.put(".doc", "application/msword");
+        CONTENT_TYPES.put(".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+        CONTENT_TYPES.put(".pdf", "application/pdf");
+        CONTENT_TYPES.put(".jpg", "image/jpeg");
+        CONTENT_TYPES.put(".jpeg", "image/jpeg");
+        CONTENT_TYPES.put(".png", "image/png");
+        CONTENT_TYPES.put(".gif", "image/gif");
+        CONTENT_TYPES.put(".bmp", "image/bmp");
+        CONTENT_TYPES.put(".webp", "image/webp");
+    }
+
     private final InvoiceService invoiceService;
     private final InvoiceImportService invoiceImportService;
+    private final org.springframework.core.env.Environment environment;
 
-    public InvoiceApiController(InvoiceService invoiceService, InvoiceImportService invoiceImportService) {
+    public InvoiceApiController(InvoiceService invoiceService,
+                                InvoiceImportService invoiceImportService,
+                                org.springframework.core.env.Environment environment) {
         this.invoiceService = invoiceService;
         this.invoiceImportService = invoiceImportService;
+        this.environment = environment;
     }
 
     /**
@@ -156,6 +195,86 @@ public class InvoiceApiController {
                 trimToNull(partyB), trimToNull(partyA),
                 contractDateStart, contractDateEnd,
                 currentInvoiceId, page, size));
+    }
+
+    /**
+     * 1.10 上传/覆盖发票附件（每张发票至多一个附件，重复上传覆盖旧文件）。
+     */
+    @PostMapping("/{id}/attachment")
+    public Result<InvoiceAttachment> uploadAttachment(@PathVariable Long id,
+                                                      @RequestParam("file") MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择要上传的附件");
+        }
+        String originalName = file.getOriginalFilename();
+        String ext = extensionOf(originalName);
+        if (!ALLOWED_ATTACHMENT_EXT.contains(ext)) {
+            log.warn("发票附件上传失败：类型不允许, invoiceId={}, filename={}", id, originalName);
+            throw new BusinessException(ErrorCode.ATTACHMENT_TYPE_NOT_ALLOWED,
+                    "附件类型不允许，仅支持 doc/docx/pdf 及常见图片格式");
+        }
+        long maxBytes = environment.getProperty("app.attachment.max-size-bytes", Long.class, 3145728L);
+        if (file.getSize() > maxBytes) {
+            log.warn("发票附件上传失败：大小超限, invoiceId={}, size={}, maxBytes={}",
+                    id, file.getSize(), maxBytes);
+            throw new BusinessException(ErrorCode.ATTACHMENT_TOO_LARGE, "附件大小不能超过 3M");
+        }
+        String contentType = CONTENT_TYPES.getOrDefault(ext, file.getContentType());
+        try (InputStream in = file.getInputStream()) {
+            InvoiceAttachment attachment = invoiceService.uploadAttachment(
+                    id, originalName, contentType, in, file.getSize());
+            return Result.ok(attachment);
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("发票附件保存失败, invoiceId={}, filename={}", id, originalName, e);
+            throw new BusinessException(ErrorCode.STORAGE_ERROR, "附件保存失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 1.11 发票附件下载 / 预览。
+     */
+    @GetMapping("/{id}/attachment")
+    public ResponseEntity<InputStreamResource> downloadAttachment(@PathVariable Long id,
+                                                                  @RequestParam(required = false, defaultValue = "false") boolean download) {
+        InvoiceAttachment attachment = invoiceService.getAttachment(id);
+        InputStream in = invoiceService.loadAttachment(attachment);
+        String filename = attachment.getOriginalName() == null ? "attachment" : attachment.getOriginalName();
+        String encoded = URLEncoder.encode(filename, StandardCharsets.UTF_8).replace("+", "%20");
+        String disposition = (download ? "attachment" : "inline") + "; filename*=UTF-8''" + encoded;
+        MediaType mediaType;
+        try {
+            mediaType = attachment.getContentType() == null || attachment.getContentType().isBlank()
+                    ? MediaType.APPLICATION_OCTET_STREAM
+                    : MediaType.parseMediaType(attachment.getContentType());
+        } catch (Exception e) {
+            mediaType = MediaType.APPLICATION_OCTET_STREAM;
+        }
+        return ResponseEntity.ok()
+                .contentType(mediaType)
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition)
+                .body(new InputStreamResource(in));
+    }
+
+    /**
+     * 1.12 删除发票附件。
+     */
+    @DeleteMapping("/{id}/attachment")
+    public Result<Void> deleteAttachment(@PathVariable Long id) {
+        invoiceService.deleteAttachment(id);
+        return Result.ok();
+    }
+
+    private String extensionOf(String filename) {
+        if (filename == null) {
+            return "";
+        }
+        int dot = filename.lastIndexOf('.');
+        if (dot < 0) {
+            return "";
+        }
+        return filename.substring(dot).toLowerCase();
     }
 
     private String trimToNull(String value) {

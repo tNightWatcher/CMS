@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xinyuan.cms.mapper.InvoiceAttachmentMapper">
+
+    <sql id="columns">
+        id, invoice_id, original_name, storage_type, storage_key,
+        file_size, content_type, upload_time
+    </sql>
+
+    <insert id="insert" parameterType="com.xinyuan.cms.entity.InvoiceAttachment"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO invoice_attachment (
+            invoice_id, original_name, storage_type, storage_key,
+            file_size, content_type
+        ) VALUES (
+            #{invoiceId}, #{originalName}, #{storageType}, #{storageKey},
+            #{fileSize}, #{contentType}
+        )
+    </insert>
+
+    <!-- 覆盖：同一 invoice_id 更新原记录 -->
+    <update id="update" parameterType="com.xinyuan.cms.entity.InvoiceAttachment">
+        UPDATE invoice_attachment
+        SET original_name = #{originalName},
+            storage_type = #{storageType},
+            storage_key = #{storageKey},
+            file_size = #{fileSize},
+            content_type = #{contentType},
+            upload_time = CURRENT_TIMESTAMP
+        WHERE invoice_id = #{invoiceId}
+    </update>
+
+    <delete id="deleteByInvoiceId">
+        DELETE FROM invoice_attachment WHERE invoice_id = #{invoiceId}
+    </delete>
+
+    <select id="selectByInvoiceId" resultType="com.xinyuan.cms.entity.InvoiceAttachment">
+        SELECT <include refid="columns"/> FROM invoice_attachment
+        WHERE invoice_id = #{invoiceId}
+    </select>
+
+</mapper>

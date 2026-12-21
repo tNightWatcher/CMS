@@ -93,6 +93,41 @@
         </div>
     </div>
 
+    <!-- 发票附件 -->
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">发票附件（每张发票至多一个，重复上传覆盖）</div>
+        <div class="card-body">
+            <div class="mb-2 small text-muted">仅支持 doc/docx/pdf 及常见图片，大小 ≤ 3M</div>
+            <div th:if="${invoice.attachment != null}" class="attachment-slot mb-2">
+                <div class="small mb-1">
+                    <span class="fw-semibold" th:text="${invoice.attachment.originalName}">文件名</span>
+                    <span class="text-muted"
+                          th:if="${invoice.attachment.fileSize != null}"
+                          th:text="'　' + ${invoice.attachment.fileSize / 1024} + ' KB'"></span>
+                    <span class="text-muted"
+                          th:if="${invoice.attachment.uploadTime != null}"
+                          th:text="'　上传于 ' + ${invoice.attachment.uploadTime}"></span>
+                </div>
+                <div class="d-flex flex-wrap gap-1">
+                    <a class="btn btn-sm btn-outline-primary" target="_blank"
+                       th:href="@{/api/invoices/{id}/attachment(id=${invoice.id})}">预览</a>
+                    <a class="btn btn-sm btn-outline-secondary"
+                       th:href="@{/api/invoices/{id}/attachment(id=${invoice.id}, download=true)}">下载</a>
+                    <button type="button" class="btn btn-sm btn-outline-danger"
+                            th:onclick="deleteInvoiceAttachment([[${invoice.id}]])">删除</button>
+                </div>
+            </div>
+            <div th:if="${invoice.attachment == null}" class="text-muted small mb-2">暂无附件</div>
+            <div>
+                <label class="form-label small mb-1"
+                       th:text="${invoice.attachment != null} ? '重新上传（覆盖当前附件）' : '上传附件'">上传附件</label>
+                <input type="file" class="form-control form-control-sm"
+                       accept=".doc,.docx,.pdf,.jpg,.jpeg,.png,.gif,.bmp,.webp"
+                       th:onchange="uploadInvoiceAttachment([[${invoice.id}]], this)">
+            </div>
+        </div>
+    </div>
+
     <!-- 关联合同 -->
     <div class="card mb-4">
         <div class="card-header fw-semibold">关联合同</div>

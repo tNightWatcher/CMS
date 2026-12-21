@@ -70,9 +70,24 @@ CREATE TABLE IF NOT EXISTS `invoice_item` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='发票商品明细子表（一行一个商品）';
 
 -- ------------------------------------------------------------
--- 3. 合同表
+-- 2.1 发票附件表（每张发票至多一个附件，重复上传覆盖）
 -- ------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS `contract` (
+CREATE TABLE IF NOT EXISTS `invoice_attachment` (
+    `id`              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `invoice_id`      BIGINT UNSIGNED NOT NULL COMMENT '所属发票 ID',
+    `original_name`   VARCHAR(255)    NOT NULL COMMENT '原文件名',
+    `storage_type`    VARCHAR(16)     NOT NULL DEFAULT 'local' COMMENT '存储方式：local/oss',
+    `storage_key`     VARCHAR(512)    NOT NULL COMMENT '存储路径/对象 Key',
+    `file_size`       BIGINT          NOT NULL COMMENT '文件大小（字节）',
+    `content_type`    VARCHAR(128)    DEFAULT NULL COMMENT 'MIME 类型',
+    `upload_time`     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '上传时间',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_invoice_attachment_invoice` (`invoice_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='发票附件表（每张发票至多一个附件）';
+
+-- ------------------------------------------------------------
+-- 3. 合同表
+-- ------------------------------------------------------------CREATE TABLE IF NOT EXISTS `contract` (
     `id`            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
     `party_a`       VARCHAR(255)    NOT NULL COMMENT '甲方（卖方）名称',
     `party_b`       VARCHAR(255)    NOT NULL COMMENT '乙方（买方）名称',

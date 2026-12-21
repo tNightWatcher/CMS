@@ -4,12 +4,16 @@ import com.xinyuan.cms.common.BusinessException;
 import com.xinyuan.cms.dto.InvoiceDTO;
 import com.xinyuan.cms.entity.Contract;
 import com.xinyuan.cms.entity.Invoice;
+import com.xinyuan.cms.entity.InvoiceAttachment;
 import com.xinyuan.cms.mapper.ContractMapper;
+import com.xinyuan.cms.mapper.InvoiceAttachmentMapper;
 import com.xinyuan.cms.mapper.InvoiceItemMapper;
 import com.xinyuan.cms.mapper.InvoiceMapper;
 import com.xinyuan.cms.security.AuthContext;
 import com.xinyuan.cms.service.ContractService;
 import com.xinyuan.cms.service.InvoiceService;
+import com.xinyuan.cms.storage.FileStorageService;
+import com.xinyuan.cms.storage.StorageRouter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,7 +28,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -47,11 +55,21 @@ class InvoiceServiceTest {
     @Mock
     private ContractService contractService;
 
+    @Mock
+    private InvoiceAttachmentMapper invoiceAttachmentMapper;
+
+    @Mock
+    private StorageRouter storageRouter;
+
     @InjectMocks
     private InvoiceService invoiceService;
 
+    private FileStorageService localStorage;
+
     @BeforeEach
     void setUp() {
+        localStorage = mock(FileStorageService.class);
+        org.mockito.Mockito.lenient().when(localStorage.type()).thenReturn("local");
         AuthContext.set(new AuthContext.CurrentUser(100L, "alice", "Alice", "tok"));
     }
 
@@ -195,5 +213,117 @@ class InvoiceServiceTest {
         BusinessException ex = assertThrows(BusinessException.class, () -> invoiceService.linkContract(1L, 5L));
         assertEquals(40401, ex.getCode());
         verify(invoiceMapper, never()).bindContract(any(), any());
+    }
+
+    @Test
+    void delete_shouldDeleteAttachmentFileAndRecord() {
+        Invoice invoice = new Invoice();
+        invoice.setId(1L);
+        invoice.setInvoiceNo("NO-1");
+        invoice.setUserId(100L);
+        when(invoiceMapper.selectById(1L)).thenReturn(invoice);
+        InvoiceAttachment attachment = new InvoiceAttachment();
+        attachment.setStorageType("local");
+        attachment.setStorageKey("invoice/1/old.pdf");
+        when(invoiceAttachmentMapper.selectByInvoiceId(1L)).thenReturn(attachment);
+        when(storageRouter.forType("local")).thenReturn(localStorage);
+
+        invoiceService.delete(1L);
+
+        verify(localStorage).delete("invoice/1/old.pdf");
+        verify(invoiceAttachmentMapper).deleteByInvoiceId(1L);
+        verify(invoiceMapper).deleteById(1L);
+    }
+
+    @Test
+    void uploadAttachment_shouldInsertWhenNoExistingAttachment() {
+        Invoice invoice = new Invoice();
+        invoice.setId(1L);
+        invoice.setUserId(100L);
+        when(invoiceMapper.selectById(1L)).thenReturn(invoice);
+        when(storageRouter.active()).thenReturn(localStorage);
+        when(invoiceAttachmentMapper.selectByInvoiceId(1L)).thenReturn(null);
+
+        InvoiceAttachment saved = invoiceService.uploadAttachment(1L, "发票.pdf", "application/pdf",
+                java.io.InputStream.nullInputStream(), 1024L);
+
+        assertEquals("发票.pdf", saved.getOriginalName());
+        assertEquals("local", saved.getStorageType());
+        assertEquals(1024L, saved.getFileSize());
+        verify(localStorage).store(any(), anyString(), eq("application/pdf"), eq(1024L));
+        verify(invoiceAttachmentMapper).insert(any(InvoiceAttachment.class));
+        verify(invoiceAttachmentMapper, never()).update(any());
+    }
+
+    @Test
+    void uploadAttachment_shouldOverwriteExistingRecordAndDeleteOldFile() {
+        Invoice invoice = new Invoice();
+        invoice.setId(1L);
+        invoice.setUserId(100L);
+        when(invoiceMapper.selectById(1L)).thenReturn(invoice);
+        when(storageRouter.active()).thenReturn(localStorage);
+        when(localStorage.type()).thenReturn("local");
+
+        InvoiceAttachment existing = new InvoiceAttachment();
+        existing.setId(11L);
+        existing.setInvoiceId(1L);
+        existing.setOriginalName("old.pdf");
+        existing.setStorageType("local");
+        existing.setStorageKey("invoice/1/old.pdf");
+        when(invoiceAttachmentMapper.selectByInvoiceId(1L)).thenReturn(existing);
+        when(storageRouter.forType("local")).thenReturn(localStorage);
+
+        invoiceService.uploadAttachment(1L, "new.png", "image/png",
+                java.io.InputStream.nullInputStream(), 2048L);
+
+        verify(localStorage).delete("invoice/1/old.pdf");
+        verify(invoiceAttachmentMapper).update(any(InvoiceAttachment.class));
+        verify(invoiceAttachmentMapper, never()).insert(any());
+        assertEquals("new.png", existing.getOriginalName());
+        assertEquals(2048L, existing.getFileSize());
+    }
+
+    @Test
+    void uploadAttachment_shouldRejectOtherUsersInvoice() {
+        Invoice other = new Invoice();
+        other.setId(1L);
+        other.setUserId(999L);
+        when(invoiceMapper.selectById(1L)).thenReturn(other);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> invoiceService.uploadAttachment(1L, "a.pdf", "application/pdf",
+                        java.io.InputStream.nullInputStream(), 10L));
+        assertEquals(40401, ex.getCode());
+        verify(invoiceAttachmentMapper, never()).insert(any());
+    }
+
+    @Test
+    void getAttachment_shouldThrowWhenMissing() {
+        Invoice invoice = new Invoice();
+        invoice.setId(1L);
+        invoice.setUserId(100L);
+        when(invoiceMapper.selectById(1L)).thenReturn(invoice);
+        when(invoiceAttachmentMapper.selectByInvoiceId(1L)).thenReturn(null);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> invoiceService.getAttachment(1L));
+        assertEquals(40401, ex.getCode());
+    }
+
+    @Test
+    void deleteAttachment_shouldDeleteFileAndRecord() {
+        Invoice invoice = new Invoice();
+        invoice.setId(1L);
+        invoice.setUserId(100L);
+        when(invoiceMapper.selectById(1L)).thenReturn(invoice);
+        InvoiceAttachment attachment = new InvoiceAttachment();
+        attachment.setStorageType("local");
+        attachment.setStorageKey("invoice/1/a.pdf");
+        when(invoiceAttachmentMapper.selectByInvoiceId(1L)).thenReturn(attachment);
+        when(storageRouter.forType("local")).thenReturn(localStorage);
+
+        invoiceService.deleteAttachment(1L);
+
+        verify(localStorage).delete("invoice/1/a.pdf");
+        verify(invoiceAttachmentMapper).deleteByInvoiceId(1L);
     }
 }

@@ -1,5 +1,6 @@
 package com.xinyuan.cms.vo;
 
+import com.xinyuan.cms.entity.InvoiceAttachment;
 import com.xinyuan.cms.entity.InvoiceItem;
 
 import java.math.BigDecimal;
@@ -35,6 +36,8 @@ public class InvoiceDetailVO {
     private LocalDateTime updateTime;
     private List<InvoiceItem> items;
     private ContractBrief contract;
+    /** 发票附件（至多一个） */
+    private InvoiceAttachment attachment;
 
     public static class ContractBrief {
         private Long id;
@@ -283,5 +286,13 @@ public class InvoiceDetailVO {
 
     public void setContract(ContractBrief contract) {
         this.contract = contract;
+    }
+
+    public InvoiceAttachment getAttachment() {
+        return attachment;
+    }
+
+    public void setAttachment(InvoiceAttachment attachment) {
+        this.attachment = attachment;
     }
 }

@@ -1,9 +1,11 @@
 package com.xinyuan.cms;
 
+import com.xinyuan.cms.common.BusinessException;
 import com.xinyuan.cms.common.PageResult;
 import com.xinyuan.cms.common.Result;
 import com.xinyuan.cms.controller.api.InvoiceApiController;
 import com.xinyuan.cms.entity.Invoice;
+import com.xinyuan.cms.entity.InvoiceAttachment;
 import com.xinyuan.cms.mapper.InvoiceMapper;
 import com.xinyuan.cms.service.InvoiceImportService;
 import com.xinyuan.cms.service.InvoiceService;
@@ -12,14 +14,26 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.io.InputStreamResource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
+import org.springframework.mock.env.MockEnvironment;
+import org.springframework.mock.web.MockMultipartFile;
 
+import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -35,8 +49,17 @@ class InvoiceApiControllerTest {
     @Mock
     private InvoiceImportService invoiceImportService;
 
+    @Mock
+    private org.springframework.core.env.Environment environment;
+
     @InjectMocks
     private InvoiceApiController controller;
+
+    private InvoiceApiController controller() {
+        MockEnvironment env = new MockEnvironment();
+        env.setProperty("app.attachment.max-size-bytes", "3145728");
+        return new InvoiceApiController(invoiceService, invoiceImportService, env);
+    }
 
     @Test
     void list_shouldConvertDateRangeToDateTimeAndPassQuery() {
@@ -78,5 +101,81 @@ class InvoiceApiControllerTest {
 
         assertEquals(0, result.getCode());
         verify(invoiceService).linkContract(1L, 5L);
+    }
+
+    @Test
+    void uploadAttachment_shouldRejectDisallowedExtension() {
+        MockMultipartFile file = new MockMultipartFile("file", "data.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", new byte[10]);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> controller().uploadAttachment(1L, file));
+        assertEquals(41501, ex.getCode());
+        verify(invoiceService, never()).uploadAttachment(anyLong(), anyString(), anyString(), any(), anyLong());
+    }
+
+    @Test
+    void uploadAttachment_shouldRejectOversizeFile() {
+        byte[] big = new byte[3 * 1024 * 1024 + 1];
+        MockMultipartFile file = new MockMultipartFile("file", "big.pdf", "application/pdf", big);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> controller().uploadAttachment(1L, file));
+        assertEquals(41301, ex.getCode());
+    }
+
+    @Test
+    void uploadAttachment_shouldDelegateForAllowedFile() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "invoice.pdf", "application/pdf", new byte[10]);
+        InvoiceAttachment attachment = new InvoiceAttachment();
+        attachment.setOriginalName("invoice.pdf");
+        attachment.setInvoiceId(1L);
+        when(invoiceService.uploadAttachment(anyLong(), anyString(), anyString(), any(), anyLong()))
+                .thenReturn(attachment);
+
+        Result<InvoiceAttachment> result = controller().uploadAttachment(1L, file);
+
+        assertEquals(0, result.getCode());
+        assertEquals("invoice.pdf", result.getData().getOriginalName());
+        verify(invoiceService).uploadAttachment(eq(1L), eq("invoice.pdf"), eq("application/pdf"), any(), eq(10L));
+    }
+
+    @Test
+    void downloadAttachment_shouldSetInlineDispositionByDefault() throws Exception {
+        InvoiceAttachment attachment = new InvoiceAttachment();
+        attachment.setOriginalName("发票.pdf");
+        attachment.setContentType("application/pdf");
+        when(invoiceService.getAttachment(1L)).thenReturn(attachment);
+        when(invoiceService.loadAttachment(attachment))
+                .thenReturn(new ByteArrayInputStream(new byte[] {1, 2, 3}));
+
+        ResponseEntity<InputStreamResource> response = controller().downloadAttachment(1L, false);
+
+        assertEquals("application/pdf", response.getHeaders().getContentType().toString());
+        String disposition = response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION);
+        assertTrue(disposition.startsWith("inline; filename*=UTF-8''"));
+    }
+
+    @Test
+    void downloadAttachment_shouldSetAttachmentDispositionWhenDownload() throws Exception {
+        InvoiceAttachment attachment = new InvoiceAttachment();
+        attachment.setOriginalName("a.docx");
+        attachment.setContentType(null);
+        when(invoiceService.getAttachment(1L)).thenReturn(attachment);
+        when(invoiceService.loadAttachment(attachment))
+                .thenReturn(new ByteArrayInputStream(new byte[] {1}));
+
+        ResponseEntity<InputStreamResource> response = controller().downloadAttachment(1L, true);
+
+        String disposition = response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION);
+        assertTrue(disposition.startsWith("attachment; filename*=UTF-8''a.docx"));
+    }
+
+    @Test
+    void deleteAttachment_shouldDelegateToService() {
+        Result<Void> result = controller().deleteAttachment(1L);
+
+        assertEquals(0, result.getCode());
+        verify(invoiceService).deleteAttachment(1L);
     }
 }

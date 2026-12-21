@@ -7,12 +7,16 @@ import com.xinyuan.cms.dto.InvoiceDTO;
 import com.xinyuan.cms.dto.InvoiceItemDTO;
 import com.xinyuan.cms.entity.Contract;
 import com.xinyuan.cms.entity.Invoice;
+import com.xinyuan.cms.entity.InvoiceAttachment;
 import com.xinyuan.cms.entity.InvoiceItem;
 import com.xinyuan.cms.enums.ContractStatus;
 import com.xinyuan.cms.mapper.ContractMapper;
+import com.xinyuan.cms.mapper.InvoiceAttachmentMapper;
 import com.xinyuan.cms.mapper.InvoiceItemMapper;
 import com.xinyuan.cms.mapper.InvoiceMapper;
 import com.xinyuan.cms.security.CurrentUser;
+import com.xinyuan.cms.storage.FileStorageService;
+import com.xinyuan.cms.storage.StorageRouter;
 import com.xinyuan.cms.vo.ContractCandidateVO;
 import com.xinyuan.cms.vo.ContractDetailVO;
 import com.xinyuan.cms.vo.InvoiceDetailVO;
@@ -21,6 +25,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -38,15 +43,21 @@ public class InvoiceService {
     private final InvoiceItemMapper invoiceItemMapper;
     private final ContractMapper contractMapper;
     private final ContractService contractService;
+    private final InvoiceAttachmentMapper invoiceAttachmentMapper;
+    private final StorageRouter storageRouter;
 
     public InvoiceService(InvoiceMapper invoiceMapper,
                           InvoiceItemMapper invoiceItemMapper,
                           ContractMapper contractMapper,
-                          ContractService contractService) {
+                          ContractService contractService,
+                          InvoiceAttachmentMapper invoiceAttachmentMapper,
+                          StorageRouter storageRouter) {
         this.invoiceMapper = invoiceMapper;
         this.invoiceItemMapper = invoiceItemMapper;
         this.contractMapper = contractMapper;
         this.contractService = contractService;
+        this.invoiceAttachmentMapper = invoiceAttachmentMapper;
+        this.storageRouter = storageRouter;
     }
 
     /**
@@ -122,6 +133,7 @@ public class InvoiceService {
         vo.setCreateTime(invoice.getCreateTime());
         vo.setUpdateTime(invoice.getUpdateTime());
         vo.setItems(invoiceItemMapper.selectByInvoiceId(id));
+        vo.setAttachment(invoiceAttachmentMapper.selectByInvoiceId(id));
         if (invoice.getContractId() != null) {
             Contract contract = contractMapper.selectById(invoice.getContractId());
             if (contract != null) {
@@ -186,7 +198,7 @@ public class InvoiceService {
     }
 
     /**
-     * 删除发票：解除其与合同的关联（若存在），并删除商品明细。
+     * 删除发票：解除其与合同的关联（若存在），删除商品明细与附件（记录 + 文件）。
      */
     @Transactional
     public void delete(Long id) {
@@ -194,9 +206,92 @@ public class InvoiceService {
         if (invoice.getContractId() != null) {
             contractMapper.unbindInvoice(invoice.getContractId());
         }
+        InvoiceAttachment attachment = invoiceAttachmentMapper.selectByInvoiceId(id);
+        if (attachment != null) {
+            storageRouter.forType(attachment.getStorageType()).delete(attachment.getStorageKey());
+            invoiceAttachmentMapper.deleteByInvoiceId(id);
+        }
         invoiceItemMapper.deleteByInvoiceId(id);
         invoiceMapper.deleteById(id);
         log.info("删除发票成功, invoiceId={}, invoiceNo={}", id, invoice.getInvoiceNo());
+    }
+
+    /**
+     * 上传/覆盖发票附件：每张发票至多一个附件，重复上传覆盖旧文件。
+     */
+    @Transactional
+    public InvoiceAttachment uploadAttachment(Long invoiceId, String originalName,
+                                              String contentType, InputStream inputStream, long size) {
+        // getById 内含数据隔离校验：非本人发票视为不存在
+        getById(invoiceId);
+        FileStorageService storage = storageRouter.active();
+        String key = buildAttachmentKey(invoiceId, originalName);
+
+        InvoiceAttachment existing = invoiceAttachmentMapper.selectByInvoiceId(invoiceId);
+        if (existing != null) {
+            // 覆盖：删除旧文件（旧存储类型可能不同）
+            storageRouter.forType(existing.getStorageType()).delete(existing.getStorageKey());
+            existing.setOriginalName(originalName);
+            existing.setStorageType(storage.type());
+            existing.setStorageKey(key);
+            existing.setFileSize(size);
+            existing.setContentType(contentType);
+            storage.store(inputStream, key, contentType, size);
+            invoiceAttachmentMapper.update(existing);
+            log.info("覆盖上传发票附件成功, invoiceId={}, originalName={}, size={}",
+                    invoiceId, originalName, size);
+            return invoiceAttachmentMapper.selectByInvoiceId(invoiceId);
+        }
+        storage.store(inputStream, key, contentType, size);
+        InvoiceAttachment attachment = new InvoiceAttachment();
+        attachment.setInvoiceId(invoiceId);
+        attachment.setOriginalName(originalName);
+        attachment.setStorageType(storage.type());
+        attachment.setStorageKey(key);
+        attachment.setFileSize(size);
+        attachment.setContentType(contentType);
+        invoiceAttachmentMapper.insert(attachment);
+        log.info("上传发票附件成功, invoiceId={}, originalName={}, size={}",
+                invoiceId, originalName, size);
+        return attachment;
+    }
+
+    public InvoiceAttachment getAttachment(Long invoiceId) {
+        // 数据隔离：附件所属发票必须属于当前用户
+        getById(invoiceId);
+        InvoiceAttachment attachment = invoiceAttachmentMapper.selectByInvoiceId(invoiceId);
+        if (attachment == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "附件不存在");
+        }
+        return attachment;
+    }
+
+    public InputStream loadAttachment(InvoiceAttachment attachment) {
+        return storageRouter.forType(attachment.getStorageType()).load(attachment.getStorageKey());
+    }
+
+    @Transactional
+    public void deleteAttachment(Long invoiceId) {
+        // 数据隔离：附件所属发票必须属于当前用户
+        getById(invoiceId);
+        InvoiceAttachment attachment = invoiceAttachmentMapper.selectByInvoiceId(invoiceId);
+        if (attachment == null) {
+            return;
+        }
+        storageRouter.forType(attachment.getStorageType()).delete(attachment.getStorageKey());
+        invoiceAttachmentMapper.deleteByInvoiceId(invoiceId);
+        log.info("删除发票附件成功, invoiceId={}", invoiceId);
+    }
+
+    private String buildAttachmentKey(Long invoiceId, String originalName) {
+        String ext = "";
+        if (originalName != null) {
+            int dot = originalName.lastIndexOf('.');
+            if (dot >= 0) {
+                ext = originalName.substring(dot).toLowerCase();
+            }
+        }
+        return "invoice/" + invoiceId + "/" + System.currentTimeMillis() + ext;
     }
 
     /**
