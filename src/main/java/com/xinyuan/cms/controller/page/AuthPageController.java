@@ -25,8 +25,23 @@ public class AuthPageController {
 
     @GetMapping("/login")
     public String loginPage(@RequestParam(required = false) String next, Model model) {
-        model.addAttribute("next", next == null ? "" : next);
+        // 统一只接受站内路径作为回跳地址，非法值（外部地址、协议相对地址）丢弃
+        model.addAttribute("next", normalizeNext(next));
         return "auth/login";
+    }
+
+    /**
+     * 规范化登录后的回跳地址：仅允许以单个 "/" 开头的站内路径，否则返回空串（由登录页回退到工作台首页）。
+     */
+    static String normalizeNext(String next) {
+        if (next == null || next.isBlank()) {
+            return "";
+        }
+        String value = next.trim();
+        if (!value.startsWith("/") || value.startsWith("//") || value.indexOf("\\") >= 0) {
+            return "";
+        }
+        return value;
     }
 
     @GetMapping("/register")

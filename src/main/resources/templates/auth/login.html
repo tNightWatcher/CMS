@@ -49,8 +49,9 @@
                 })
             });
             let next = document.getElementById("next").value;
-            if (!next || next.indexOf("//") === 0 || next.indexOf("/") !== 0) {
-                next = "/invoices";
+            // 仅接受站内路径作为回跳地址，避免跳回业务页（脱离工作台框架）或外部地址
+            if (!next || next.indexOf("//") === 0 || next.indexOf("\\") >= 0 || next.indexOf("/") !== 0) {
+                next = "/";
             }
             window.location.href = next;
         } catch (e) {
