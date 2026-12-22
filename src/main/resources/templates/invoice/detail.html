@@ -82,7 +82,7 @@
                     <td th:text="${it.goodsName} ?: '-'">-</td>
                     <td th:text="${it.specModel} ?: '-'">-</td>
                     <td th:text="${it.unit} ?: '-'">-</td>
-                    <td class="amount" th:text="${it.quantity} ?: '-'">-</td>
+                    <td class="amount" th:text="${it.quantity != null} ? ${#numbers.formatDecimal(it.quantity, 1, 2)} : '-'">-</td>
                     <td class="amount" th:text="${it.unitPrice} ?: '-'">-</td>
                     <td class="amount" th:text="${it.amount} ?: '-'">-</td>
                     <td th:text="${it.taxRate} ?: '-'">-</td>

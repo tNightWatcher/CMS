@@ -117,6 +117,7 @@ public class PageController {
             @RequestParam(required = false) String invoiceType,
             @RequestParam(required = false) String invoiceStatus,
             @RequestParam(required = false) String issuer,
+            @RequestParam(required = false) String contractStatus,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int size,
             Model model) {
@@ -132,6 +133,7 @@ public class PageController {
         query.setInvoiceType(trimToNull(invoiceType));
         query.setInvoiceStatus(trimToNull(invoiceStatus));
         query.setIssuer(trimToNull(issuer));
+        query.setContractStatus(trimToNull(contractStatus));
 
         PageResult<Invoice> result = invoiceService.page(query, page, normalizeSize(size));
 
@@ -148,6 +150,7 @@ public class PageController {
         model.addAttribute("invoiceType", invoiceType);
         model.addAttribute("invoiceStatus", invoiceStatus);
         model.addAttribute("issuer", issuer);
+        model.addAttribute("contractStatus", contractStatus);
         prepareShell(model, MenuKey.INVOICE_LIST.getKey(), "发票管理", "查询、编辑与导入发票");
         return "invoice/list";
     }
@@ -322,6 +325,7 @@ public class PageController {
             @RequestParam(required = false) LocalDate contractDateStart,
             @RequestParam(required = false) LocalDate contractDateEnd,
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) String linkedInvoiceStatus,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int size,
             Model model) {
@@ -334,6 +338,7 @@ public class PageController {
         query.setContractDateStart(contractDateStart);
         query.setContractDateEnd(contractDateEnd);
         query.setStatus(trimToNull(status));
+        query.setLinkedInvoiceStatus(trimToNull(linkedInvoiceStatus));
 
         PageResult<Contract> result = contractService.page(query, page, normalizeSize(size));
 
@@ -346,6 +351,7 @@ public class PageController {
         model.addAttribute("contractDateStart", contractDateStart);
         model.addAttribute("contractDateEnd", contractDateEnd);
         model.addAttribute("status", status);
+        model.addAttribute("linkedInvoiceStatus", linkedInvoiceStatus);
         model.addAttribute("statuses", ContractStatus.values());
         prepareShell(model, MenuKey.CONTRACT_LIST.getKey(), "合同管理", "合同台账与盖章附件");
         return "contract/list";

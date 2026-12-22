@@ -59,6 +59,14 @@
                 <label class="form-label small">开票人</label>
                 <input type="text" class="form-control form-control-sm" name="issuer" th:value="${issuer}">
             </div>
+            <div class="col-6 col-md-3 col-lg-2">
+                <label class="form-label small">关联合同状态</label>
+                <select class="form-select form-select-sm" name="contractStatus">
+                    <option value="">全部</option>
+                    <option value="LINKED" th:selected="${contractStatus == 'LINKED'}">已关联</option>
+                    <option value="NONE" th:selected="${contractStatus == 'NONE'}">未关联</option>
+                </select>
+            </div>
             <div class="col-12 col-md-3 col-lg-4 d-flex align-items-end gap-2 pb-2">
                 <button type="submit" class="btn btn-primary btn-sm">查询</button>
                 <a class="btn btn-outline-secondary btn-sm" th:href="@{/invoices}">重置</a>
@@ -122,10 +130,10 @@
                 <nav>
                     <ul class="pagination pagination-sm mb-0">
                         <li class="page-item" th:classappend="${page.page <= 1} ? 'disabled' : ''">
-                            <a class="page-link" th:href="@{/invoices(page=${page.page - 1}, size=${page.size}, invoiceNo=${invoiceNo}, totalAmountMin=${totalAmountMin}, totalAmountMax=${totalAmountMax}, invoiceDateStart=${invoiceDateStart}, invoiceDateEnd=${invoiceDateEnd}, buyerName=${buyerName}, sellerName=${sellerName}, invoiceType=${invoiceType}, invoiceStatus=${invoiceStatus}, issuer=${issuer})}">上一页</a>
+                            <a class="page-link" th:href="@{/invoices(page=${page.page - 1}, size=${page.size}, invoiceNo=${invoiceNo}, totalAmountMin=${totalAmountMin}, totalAmountMax=${totalAmountMax}, invoiceDateStart=${invoiceDateStart}, invoiceDateEnd=${invoiceDateEnd}, buyerName=${buyerName}, sellerName=${sellerName}, invoiceType=${invoiceType}, invoiceStatus=${invoiceStatus}, issuer=${issuer}, contractStatus=${contractStatus})}">上一页</a>
                         </li>
                         <li class="page-item" th:classappend="${page.page >= totalPages} ? 'disabled' : ''">
-                            <a class="page-link" th:href="@{/invoices(page=${page.page + 1}, size=${page.size}, invoiceNo=${invoiceNo}, totalAmountMin=${totalAmountMin}, totalAmountMax=${totalAmountMax}, invoiceDateStart=${invoiceDateStart}, invoiceDateEnd=${invoiceDateEnd}, buyerName=${buyerName}, sellerName=${sellerName}, invoiceType=${invoiceType}, invoiceStatus=${invoiceStatus}, issuer=${issuer})}">下一页</a>
+                            <a class="page-link" th:href="@{/invoices(page=${page.page + 1}, size=${page.size}, invoiceNo=${invoiceNo}, totalAmountMin=${totalAmountMin}, totalAmountMax=${totalAmountMax}, invoiceDateStart=${invoiceDateStart}, invoiceDateEnd=${invoiceDateEnd}, buyerName=${buyerName}, sellerName=${sellerName}, invoiceType=${invoiceType}, invoiceStatus=${invoiceStatus}, issuer=${issuer}, contractStatus=${contractStatus})}">下一页</a>
                         </li>
                     </ul>
                 </nav>

@@ -55,6 +55,8 @@ public interface InvoiceMapper {
         private String invoiceType;
         private String invoiceStatus;
         private String issuer;
+        /** 关联合同筛选：NONE=未关联合同；LINKED=已关联合同 */
+        private String contractStatus;
         /** 所属用户 ID（数据隔离，必填） */
         private Long userId;
 
@@ -136,6 +138,14 @@ public interface InvoiceMapper {
 
         public void setIssuer(String issuer) {
             this.issuer = issuer;
+        }
+
+        public String getContractStatus() {
+            return contractStatus;
+        }
+
+        public void setContractStatus(String contractStatus) {
+            this.contractStatus = contractStatus;
         }
 
         public Long getUserId() {

@@ -97,6 +97,17 @@
             <if test="q.issuer != null and q.issuer != ''">
                 AND issuer LIKE CONCAT('%', #{q.issuer}, '%')
             </if>
+            <!-- 关联合同筛选：LINKED=已关联合同；NONE=未关联合同 -->
+            <if test="q.contractStatus != null and q.contractStatus != ''">
+                <choose>
+                    <when test="'NONE'.equals(q.contractStatus)">
+                        AND contract_id IS NULL
+                    </when>
+                    <otherwise>
+                        AND contract_id IS NOT NULL
+                    </otherwise>
+                </choose>
+            </if>
         </where>
     </sql>
 

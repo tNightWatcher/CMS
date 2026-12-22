@@ -45,6 +45,8 @@ public interface ContractMapper {
         private LocalDate contractDateStart;
         private LocalDate contractDateEnd;
         private String status;
+        /** 关联发票筛选：NONE=未关联发票；LINKED=已关联发票 */
+        private String linkedInvoiceStatus;
         /** 是否仅查询未被任何发票关联的合同（用于关联选择弹窗） */
         private Boolean onlyUnlinked;
         /** 当前发票 ID（用于候选列表：允许已关联当前发票的合同可选） */
@@ -106,6 +108,14 @@ public interface ContractMapper {
 
         public void setStatus(String status) {
             this.status = status;
+        }
+
+        public String getLinkedInvoiceStatus() {
+            return linkedInvoiceStatus;
+        }
+
+        public void setLinkedInvoiceStatus(String linkedInvoiceStatus) {
+            this.linkedInvoiceStatus = linkedInvoiceStatus;
         }
 
         public Boolean getOnlyUnlinked() {

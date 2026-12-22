@@ -23,6 +23,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -228,7 +229,7 @@ public class InvoiceImportService {
             it.setGoodsName(getString(row, header, "货物或应税劳务名称"));
             it.setSpecModel(getString(row, header, "规格型号"));
             it.setUnit(getString(row, header, "单位"));
-            it.setQuantity(getDecimal(row, header, "数量"));
+            it.setQuantity(scale2(getDecimal(row, header, "数量")));
             it.setUnitPrice(getDecimal(row, header, "单价"));
             it.setAmount(getDecimal(row, header, "金额"));
             it.setTaxRate(getString(row, header, "税率"));
@@ -247,6 +248,14 @@ public class InvoiceImportService {
     }
 
     // ==================== 单元格解析辅助 ====================
+
+    /**
+     * 数量只保留小数点后两位（四舍五入）；
+     * 单价不做位数限制，按 Excel 实际值导入（受 DECIMAL(18,6) 列精度约束）。
+     */
+    private BigDecimal scale2(BigDecimal value) {
+        return value == null ? null : value.setScale(2, RoundingMode.HALF_UP);
+    }
 
     private Map<String, Integer> readHeader(Row headerRow) {
         Map<String, Integer> map = new HashMap<>();

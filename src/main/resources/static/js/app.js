@@ -232,11 +232,11 @@
             '<td><input type="text" class="form-control form-control-sm" name="itemGoodsName"></td>' +
             '<td><input type="text" class="form-control form-control-sm" name="itemSpecModel"></td>' +
             '<td><input type="text" class="form-control form-control-sm" name="itemUnit" style="width:70px"></td>' +
-            '<td><input type="number" step="any" class="form-control form-control-sm" name="itemQuantity"></td>' +
+            '<td><input type="number" step="0.01" class="form-control form-control-sm" name="itemQuantity"></td>' +
             '<td><input type="number" step="any" class="form-control form-control-sm" name="itemUnitPrice"></td>' +
-            '<td><input type="number" step="any" class="form-control form-control-sm" name="itemAmount"></td>' +
+            '<td><input type="number" step="0.01" class="form-control form-control-sm" name="itemAmount"></td>' +
             '<td><input type="text" class="form-control form-control-sm" name="itemTaxRate" style="width:70px"></td>' +
-            '<td><input type="number" step="any" class="form-control form-control-sm" name="itemTaxAmount"></td>' +
+            '<td><input type="number" step="0.01" class="form-control form-control-sm" name="itemTaxAmount"></td>' +
             '<td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger" onclick="removeInvoiceItemRow(this)">删除</button></td>';
         tbody.appendChild(tr);
     };
@@ -247,6 +247,28 @@
             tr.remove();
         }
     };
+
+    /**
+     * 商品明细中的数量、金额、税额：失焦时统一只保留小数点后两位。
+     * 单价不做位数限制（按实际数值录入与回显）。
+     * blur 不冒泡，用捕获阶段委托，同时覆盖初始行与动态新增行。
+     */
+    const ITEM_TWO_DECIMAL_FIELDS = ["itemQuantity", "itemAmount", "itemTaxAmount"];
+    document.addEventListener("blur", function (e) {
+        const el = e.target;
+        if (!el || el.tagName !== "INPUT" || ITEM_TWO_DECIMAL_FIELDS.indexOf(el.name) === -1) {
+            return;
+        }
+        const raw = String(el.value).trim();
+        if (raw === "") {
+            return;
+        }
+        const n = Number(raw);
+        if (!isFinite(n)) {
+            return;
+        }
+        el.value = (Math.round(n * 100) / 100).toFixed(2);
+    }, true);
 
     /* ---------------- 发票表单提交 ---------------- */
 
@@ -306,11 +328,11 @@
                 goodsName: goodsName,
                 specModel: tr.querySelector('[name="itemSpecModel"]').value || null,
                 unit: tr.querySelector('[name="itemUnit"]').value || null,
-                quantity: toNumberOrNull(tr.querySelector('[name="itemQuantity"]').value),
+                quantity: toTwoDecimalOrNull(tr.querySelector('[name="itemQuantity"]').value),
                 unitPrice: toNumberOrNull(tr.querySelector('[name="itemUnitPrice"]').value),
-                amount: toNumberOrNull(tr.querySelector('[name="itemAmount"]').value),
+                amount: toTwoDecimalOrNull(tr.querySelector('[name="itemAmount"]').value),
                 taxRate: tr.querySelector('[name="itemTaxRate"]').value || null,
-                taxAmount: toNumberOrNull(tr.querySelector('[name="itemTaxAmount"]').value)
+                taxAmount: toTwoDecimalOrNull(tr.querySelector('[name="itemTaxAmount"]').value)
             });
         });
         return items;
@@ -322,6 +344,12 @@
         }
         const n = Number(value);
         return isNaN(n) ? null : n;
+    }
+
+    /** 商品明细的数量/金额/税额：提交前只保留小数点后两位；单价不限位数。 */
+    function toTwoDecimalOrNull(value) {
+        const n = toNumberOrNull(value);
+        return n === null ? null : Math.round(n * 100) / 100;
     }
 
     /* ---------------- 发票导入 ---------------- */

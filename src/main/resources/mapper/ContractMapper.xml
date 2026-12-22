@@ -62,6 +62,17 @@
             <if test="q.status != null and q.status != ''">
                 AND status = #{q.status}
             </if>
+            <!-- 关联发票筛选：LINKED=已关联发票；NONE=未关联发票 -->
+            <if test="q.linkedInvoiceStatus != null and q.linkedInvoiceStatus != ''">
+                <choose>
+                    <when test="'NONE'.equals(q.linkedInvoiceStatus)">
+                        AND invoice_id IS NULL
+                    </when>
+                    <otherwise>
+                        AND invoice_id IS NOT NULL
+                    </otherwise>
+                </choose>
+            </if>
             <if test="q.onlyUnlinked != null and q.onlyUnlinked">
                 AND (invoice_id IS NULL
                 <if test="q.currentInvoiceId != null">

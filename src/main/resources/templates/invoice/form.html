@@ -137,11 +137,15 @@
                         <td><input type="text" class="form-control form-control-sm" name="itemGoodsName" th:value="${it.goodsName}"></td>
                         <td><input type="text" class="form-control form-control-sm" name="itemSpecModel" th:value="${it.specModel}"></td>
                         <td><input type="text" class="form-control form-control-sm" name="itemUnit" style="width:70px" th:value="${it.unit}"></td>
-                        <td><input type="number" step="any" class="form-control form-control-sm" name="itemQuantity" th:value="${it.quantity}"></td>
-                        <td><input type="number" step="any" class="form-control form-control-sm" name="itemUnitPrice" th:value="${it.unitPrice}"></td>
-                        <td><input type="number" step="any" class="form-control form-control-sm" name="itemAmount" th:value="${it.amount}"></td>
+                        <td><input type="number" step="0.01" class="form-control form-control-sm" name="itemQuantity"
+                                   th:value="${it.quantity != null} ? ${#numbers.formatDecimal(it.quantity, 1, 2)} : null"></td>
+                        <td><input type="number" step="any" class="form-control form-control-sm" name="itemUnitPrice"
+                                   th:value="${it.unitPrice}"></td>
+                        <td><input type="number" step="0.01" class="form-control form-control-sm" name="itemAmount"
+                                   th:value="${it.amount != null} ? ${#numbers.formatDecimal(it.amount, 1, 2)} : null"></td>
                         <td><input type="text" class="form-control form-control-sm" name="itemTaxRate" style="width:70px" th:value="${it.taxRate}"></td>
-                        <td><input type="number" step="any" class="form-control form-control-sm" name="itemTaxAmount" th:value="${it.taxAmount}"></td>
+                        <td><input type="number" step="0.01" class="form-control form-control-sm" name="itemTaxAmount"
+                                   th:value="${it.taxAmount != null} ? ${#numbers.formatDecimal(it.taxAmount, 1, 2)} : null"></td>
                         <td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger" onclick="removeInvoiceItemRow(this)">删除</button></td>
                     </tr>
                     </tbody>

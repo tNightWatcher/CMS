@@ -48,6 +48,14 @@
                             th:selected="${status == s.name()}">状态</option>
                 </select>
             </div>
+            <div class="col-6 col-md-3 col-lg-2">
+                <label class="form-label small">关联发票状态</label>
+                <select class="form-select form-select-sm" name="linkedInvoiceStatus">
+                    <option value="">全部</option>
+                    <option value="LINKED" th:selected="${linkedInvoiceStatus == 'LINKED'}">已关联</option>
+                    <option value="NONE" th:selected="${linkedInvoiceStatus == 'NONE'}">未关联</option>
+                </select>
+            </div>
             <div class="col-12 col-md-3 col-lg-4 d-flex align-items-end gap-2 pb-2">
                 <button type="submit" class="btn btn-primary btn-sm">查询</button>
                 <a class="btn btn-outline-secondary btn-sm" th:href="@{/contracts}">重置</a>
@@ -108,10 +116,10 @@
                 <nav>
                     <ul class="pagination pagination-sm mb-0">
                         <li class="page-item" th:classappend="${page.page <= 1} ? 'disabled' : ''">
-                            <a class="page-link" th:href="@{/contracts(page=${page.page - 1}, size=${page.size}, partyA=${partyA}, partyB=${partyB}, totalAmountMin=${totalAmountMin}, totalAmountMax=${totalAmountMax}, contractDateStart=${contractDateStart}, contractDateEnd=${contractDateEnd}, status=${status})}">上一页</a>
+                            <a class="page-link" th:href="@{/contracts(page=${page.page - 1}, size=${page.size}, partyA=${partyA}, partyB=${partyB}, totalAmountMin=${totalAmountMin}, totalAmountMax=${totalAmountMax}, contractDateStart=${contractDateStart}, contractDateEnd=${contractDateEnd}, status=${status}, linkedInvoiceStatus=${linkedInvoiceStatus})}">上一页</a>
                         </li>
                         <li class="page-item" th:classappend="${page.page >= totalPages} ? 'disabled' : ''">
-                            <a class="page-link" th:href="@{/contracts(page=${page.page + 1}, size=${page.size}, partyA=${partyA}, partyB=${partyB}, totalAmountMin=${totalAmountMin}, totalAmountMax=${totalAmountMax}, contractDateStart=${contractDateStart}, contractDateEnd=${contractDateEnd}, status=${status})}">下一页</a>
+                            <a class="page-link" th:href="@{/contracts(page=${page.page + 1}, size=${page.size}, partyA=${partyA}, partyB=${partyB}, totalAmountMin=${totalAmountMin}, totalAmountMax=${totalAmountMax}, contractDateStart=${contractDateStart}, contractDateEnd=${contractDateEnd}, status=${status}, linkedInvoiceStatus=${linkedInvoiceStatus})}">下一页</a>
                         </li>
                     </ul>
                 </nav>
