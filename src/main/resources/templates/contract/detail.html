@@ -36,13 +36,12 @@
 
     <!-- 合同附件 -->
     <div class="card mb-3">
-        <div class="card-header fw-semibold">合同附件（每份合同至多一个，重复上传覆盖）</div>
+        <div class="card-header fw-semibold">合同附件（每份合同至多一个）</div>
         <div class="card-body">
             <div class="mb-3">
                 <div class="text-muted small">合同状态</div>
                 <div class="fw-semibold" th:text="${statusLabel}">-</div>
             </div>
-            <div class="mb-2 small text-muted">仅支持 doc/docx/pdf 及常见图片，大小 ≤ 3M</div>
             <div th:if="${contract.attachment != null}" class="attachment-slot mb-2">
                 <div class="small mb-1">
                     <span class="fw-semibold" th:text="${contract.attachment.originalName}">文件名</span>
@@ -58,18 +57,9 @@
                        th:href="@{/api/contracts/{id}/attachment(id=${contract.id})}">预览</a>
                     <a class="btn btn-sm btn-outline-secondary"
                        th:href="@{/api/contracts/{id}/attachment(id=${contract.id}, download=true)}">下载</a>
-                    <button type="button" class="btn btn-sm btn-outline-danger"
-                            th:onclick="deleteAttachment([[${contract.id}]])">删除</button>
                 </div>
             </div>
-            <div th:if="${contract.attachment == null}" class="text-muted small mb-2">暂无附件</div>
-            <div>
-                <label class="form-label small mb-1"
-                       th:text="${contract.attachment != null} ? '重新上传（覆盖当前附件）' : '上传附件'">上传附件</label>
-                <input type="file" class="form-control form-control-sm"
-                       accept=".doc,.docx,.pdf,.jpg,.jpeg,.png,.gif,.bmp,.webp"
-                       th:onchange="uploadAttachment([[${contract.id}]], this)">
-            </div>
+            <div th:if="${contract.attachment == null}" class="text-muted small">暂无附件</div>
         </div>
     </div>
 
@@ -83,7 +73,7 @@
                     <div class="col-12"><div class="text-muted small">数电发票号码</div>
                         <a data-nav="open" th:href="@{/invoices/{id}(id=${contract.invoice.id})}" th:text="${contract.invoice.invoiceNo}">-</a></div>
                     <div class="col-12"><div class="text-muted small">购买方名称</div><div th:text="${contract.invoice.buyerName} ?: '-'">-</div></div>
-                    <div class="col-12"><div class="text-muted small">价税合计</div><div class="amount" th:text="${contract.invoice.totalAmount}">-</div></div>
+                    <div class="col-12"><div class="text-muted small">价税合计</div><div class="amount text-start" th:text="${contract.invoice.totalAmount}">-</div></div>
                     <div class="col-12"><div class="text-muted small">开票日期</div><div th:text="${contract.invoice.invoiceDate}">-</div></div>
                 </div>
             </div>

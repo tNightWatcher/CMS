@@ -14,6 +14,7 @@ import com.xinyuan.cms.mapper.InvoiceMapper;
 import com.xinyuan.cms.service.ContractService;
 import com.xinyuan.cms.service.InvoiceService;
 import com.xinyuan.cms.service.MenuService;
+import com.xinyuan.cms.vo.ContractDetailVO;
 import com.xinyuan.cms.vo.InvoiceDetailVO;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -369,14 +370,15 @@ public class PageController {
 
     @GetMapping("/contracts/{id}/edit")
     public String contractEdit(@PathVariable Long id, Model model) {
-        Contract contract = contractService.getById(id);
+        ContractDetailVO detail = contractService.getDetail(id);
         ContractDTO dto = new ContractDTO();
-        dto.setPartyA(contract.getPartyA());
-        dto.setPartyB(contract.getPartyB());
-        dto.setTotalAmount(contract.getTotalAmount());
-        dto.setContractDate(contract.getContractDate());
-        dto.setStatus(contract.getStatus());
+        dto.setPartyA(detail.getPartyA());
+        dto.setPartyB(detail.getPartyB());
+        dto.setTotalAmount(detail.getTotalAmount());
+        dto.setContractDate(detail.getContractDate());
+        dto.setStatus(detail.getStatus());
         model.addAttribute("contract", dto);
+        model.addAttribute("detail", detail);
         model.addAttribute("contractId", id);
         model.addAttribute("editing", true);
         model.addAttribute("statuses", ContractStatus.values());
@@ -409,7 +411,7 @@ public class PageController {
 
     @GetMapping("/contracts/{id}")
     public String contractDetail(@PathVariable Long id, Model model) {
-        com.xinyuan.cms.vo.ContractDetailVO detail = contractService.getDetail(id);
+        ContractDetailVO detail = contractService.getDetail(id);
         model.addAttribute("contract", detail);
         model.addAttribute("statusLabel", ContractStatus.labelOf(detail.getStatus()));
         prepareShell(model, MenuKey.CONTRACT_LIST.getKey(), "合同详情", "合同信息、盖章附件与关联发票");

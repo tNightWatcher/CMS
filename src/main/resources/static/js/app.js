@@ -480,6 +480,67 @@
         return html;
     }
 
+    /* ---------------- 合同编辑页表单暂存 ---------------- */
+
+    const CONTRACT_EDIT_DRAFT_PREFIX = "cms:contract-edit-draft:";
+
+    // 编辑页上传/删除附件会刷新当前页，刷新前暂存尚未保存的合同字段
+    function saveContractEditDraft() {
+        const form = document.getElementById("contractForm");
+        if (!form || !form.dataset.contractId) {
+            return;
+        }
+        const draft = {};
+        ["partyA", "partyB", "totalAmount", "contractDate", "status"].forEach(function (name) {
+            const field = form.elements.namedItem(name);
+            draft[name] = field ? field.value : "";
+        });
+        try {
+            window.sessionStorage.setItem(CONTRACT_EDIT_DRAFT_PREFIX + form.dataset.contractId, JSON.stringify(draft));
+        } catch (e) {
+            // 无法使用 sessionStorage 时不影响正常上传/删除
+        }
+    }
+
+    function clearContractEditDraft(contractId) {
+        try {
+            window.sessionStorage.removeItem(CONTRACT_EDIT_DRAFT_PREFIX + contractId);
+        } catch (e) {
+            // ignore
+        }
+    }
+
+    function restoreContractEditDraft() {
+        const form = document.getElementById("contractForm");
+        if (!form || !form.dataset.contractId) {
+            return;
+        }
+        const key = CONTRACT_EDIT_DRAFT_PREFIX + form.dataset.contractId;
+        let raw;
+        try {
+            raw = window.sessionStorage.getItem(key);
+            window.sessionStorage.removeItem(key);
+        } catch (e) {
+            return;
+        }
+        if (!raw) {
+            return;
+        }
+        try {
+            const draft = JSON.parse(raw);
+            Object.keys(draft).forEach(function (name) {
+                const field = form.elements.namedItem(name);
+                if (field && typeof draft[name] === "string") {
+                    field.value = draft[name];
+                }
+            });
+        } catch (e) {
+            // 草稿内容损坏时直接忽略，保留服务端数据
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", restoreContractEditDraft);
+
     /* ---------------- 合同表单提交 ---------------- */
 
     window.submitContractForm = async function (event) {
@@ -505,6 +566,9 @@
                 headers: {"Content-Type": "application/json"},
                 body: JSON.stringify(payload)
             });
+            if (id) {
+                clearContractEditDraft(id);
+            }
             cmsNavigate("/contracts/" + saved.id, "replace");
         } catch (e) {
             cmsToast(e.message, "danger");
@@ -517,6 +581,7 @@
         if (!input || !input.files || !input.files.length) {
             return;
         }
+        saveContractEditDraft();
         const formData = new FormData();
         formData.append("file", input.files[0]);
         try {
@@ -528,6 +593,7 @@
             cmsRefreshTab();
         } catch (e) {
             cmsToast(e.message, "danger");
+            clearContractEditDraft(contractId);
             input.value = "";
         }
     };
@@ -536,12 +602,14 @@
         if (!confirm("确认删除该合同附件？删除后不可恢复。")) {
             return;
         }
+        saveContractEditDraft();
         try {
             await cmsRequest("/api/contracts/" + contractId + "/attachment", {method: "DELETE"});
             cmsToast("附件已删除", "success");
             cmsRefreshTab();
         } catch (e) {
             cmsToast(e.message, "danger");
+            clearContractEditDraft(contractId);
         }
     };
 

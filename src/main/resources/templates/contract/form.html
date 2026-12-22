@@ -38,7 +38,7 @@
                         <input type="date" class="form-control" id="contractDate" name="contractDate"
                                th:value="${contract.contractDate}" required>
                     </div>
-                    <div class="col-12">
+                    <div class="col-12" th:if="${!editing}">
                         <label class="form-label">合同状态</label>
                         <select class="form-select" id="status" name="status">
                             <option th:each="s : ${statuses}" th:value="${s.name()}" th:text="${s.label}"
@@ -48,6 +48,67 @@
                 </div>
             </div>
         </div>
+
+        <th:block th:if="${editing}">
+            <!-- 合同附件 -->
+            <div class="card mb-3">
+                <div class="card-header fw-semibold">合同附件（每份合同至多一个，重复上传覆盖）</div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="status">合同状态</label>
+                        <select class="form-select" id="status" name="status">
+                            <option th:each="s : ${statuses}" th:value="${s.name()}" th:text="${s.label}"
+                                    th:selected="${contract.status == null ? s.name() == 'INITIAL' : contract.status == s.name()}">状态</option>
+                        </select>
+                    </div>
+                    <div class="mb-2 small text-muted">仅支持 doc/docx/pdf 及常见图片，大小 ≤ 3M</div>
+                    <div th:if="${detail.attachment != null}" class="attachment-slot mb-2">
+                        <div class="small mb-1">
+                            <span class="fw-semibold" th:text="${detail.attachment.originalName}">文件名</span>
+                            <span class="text-muted"
+                                  th:if="${detail.attachment.fileSize != null}"
+                                  th:text="'　' + ${detail.attachment.fileSize / 1024} + ' KB'"></span>
+                            <span class="text-muted"
+                                  th:if="${detail.attachment.uploadTime != null}"
+                                  th:text="'　上传于 ' + ${detail.attachment.uploadTime}"></span>
+                        </div>
+                        <div class="d-flex flex-wrap gap-1">
+                            <a class="btn btn-sm btn-outline-primary" target="_blank"
+                               th:href="@{/api/contracts/{id}/attachment(id=${contractId})}">预览</a>
+                            <a class="btn btn-sm btn-outline-secondary"
+                               th:href="@{/api/contracts/{id}/attachment(id=${contractId}, download=true)}">下载</a>
+                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                    th:onclick="deleteAttachment([[${contractId}]])">删除</button>
+                        </div>
+                    </div>
+                    <div th:if="${detail.attachment == null}" class="text-muted small mb-2">暂无附件</div>
+                    <div>
+                        <label class="form-label small mb-1"
+                               th:text="${detail.attachment != null} ? '重新上传（覆盖当前附件）' : '上传附件'">上传附件</label>
+                        <input type="file" class="form-control form-control-sm"
+                               accept=".doc,.docx,.pdf,.jpg,.jpeg,.png,.gif,.bmp,.webp"
+                               th:onchange="uploadAttachment([[${contractId}]], this)">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 关联发票 -->
+            <div class="card mb-4">
+                <div class="card-header fw-semibold">关联发票</div>
+                <div class="card-body">
+                    <div th:if="${detail.invoice == null}" class="text-muted">未关联发票</div>
+                    <div th:if="${detail.invoice != null}">
+                        <div class="row g-3">
+                            <div class="col-12"><div class="text-muted small">数电发票号码</div>
+                                <a data-nav="open" th:href="@{/invoices/{id}(id=${detail.invoice.id})}" th:text="${detail.invoice.invoiceNo}">-</a></div>
+                            <div class="col-12"><div class="text-muted small">购买方名称</div><div th:text="${detail.invoice.buyerName} ?: '-'">-</div></div>
+                            <div class="col-12"><div class="text-muted small">价税合计</div><div class="amount text-start" th:text="${detail.invoice.totalAmount}">-</div></div>
+                            <div class="col-12"><div class="text-muted small">开票日期</div><div th:text="${detail.invoice.invoiceDate}">-</div></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </th:block>
 
         <div class="d-flex gap-2 mb-4">
             <button type="submit" class="btn btn-primary" th:text="${editing} ? '保存修改' : '保存'">保存</button>
