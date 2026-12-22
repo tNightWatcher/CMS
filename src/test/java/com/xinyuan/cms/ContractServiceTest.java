@@ -112,7 +112,7 @@ class ContractServiceTest {
         ContractAttachment att = new ContractAttachment();
         att.setStorageType("local");
         att.setStorageKey("contract/3/INITIAL_1.docx");
-        when(attachmentMapper.selectByContractId(3L)).thenReturn(java.util.List.of(att));
+        when(attachmentMapper.selectAllByContractId(3L)).thenReturn(java.util.List.of(att));
         when(storageRouter.forType("local")).thenReturn(localStorage);
 
         String unlinkedInvoiceNo = contractService.delete(3L);
@@ -131,7 +131,7 @@ class ContractServiceTest {
         contract.setId(3L);
         contract.setUserId(100L);
         when(contractMapper.selectById(3L)).thenReturn(contract);
-        when(attachmentMapper.selectByContractId(3L)).thenReturn(java.util.List.of());
+        when(attachmentMapper.selectAllByContractId(3L)).thenReturn(java.util.List.of());
 
         String unlinkedInvoiceNo = contractService.delete(3L);
 
@@ -140,16 +140,24 @@ class ContractServiceTest {
     }
 
     @Test
-    void uploadAttachment_shouldRejectIllegalStatus() {
+    void uploadAttachment_shouldInsertWhenNoExistingAttachment() {
         Contract contract = new Contract();
         contract.setId(3L);
         contract.setUserId(100L);
+        contract.setStatus("INITIAL");
         when(contractMapper.selectById(3L)).thenReturn(contract);
+        when(storageRouter.active()).thenReturn(localStorage);
+        when(localStorage.type()).thenReturn("local");
+        when(attachmentMapper.selectAllByContractId(3L)).thenReturn(java.util.List.of());
 
-        BusinessException ex = assertThrows(BusinessException.class,
-                () -> contractService.uploadAttachment(3L, "UNKNOWN", "a.docx", "application/msword",
-                        java.io.InputStream.nullInputStream(), 10L));
-        assertEquals(40001, ex.getCode());
+        ContractAttachment saved = contractService.uploadAttachment(3L, "a.docx", "application/msword",
+                java.io.InputStream.nullInputStream(), 10L);
+
+        assertEquals("INITIAL", saved.getContractStatus());
+        assertEquals("a.docx", saved.getOriginalName());
+        verify(attachmentMapper).insert(argThat(a -> "INITIAL".equals(a.getContractStatus())
+                && "a.docx".equals(a.getOriginalName())));
+        verify(attachmentMapper, never()).update(any());
     }
 
     @Test
@@ -157,6 +165,7 @@ class ContractServiceTest {
         Contract contract = new Contract();
         contract.setId(3L);
         contract.setUserId(100L);
+        contract.setStatus("ONE_SEALED");
         when(contractMapper.selectById(3L)).thenReturn(contract);
         when(storageRouter.active()).thenReturn(localStorage);
         when(localStorage.type()).thenReturn("local");
@@ -167,15 +176,50 @@ class ContractServiceTest {
         existing.setContractStatus("INITIAL");
         existing.setStorageType("local");
         existing.setStorageKey("contract/3/INITIAL_old.docx");
-        when(attachmentMapper.selectByContractAndStatus(3L, "INITIAL")).thenReturn(existing);
+        when(attachmentMapper.selectAllByContractId(3L)).thenReturn(java.util.List.of(existing));
         when(storageRouter.forType("local")).thenReturn(localStorage);
-        when(attachmentMapper.selectByContractAndStatus(3L, "INITIAL")).thenReturn(existing);
+        when(attachmentMapper.selectByContractId(3L)).thenReturn(existing);
 
-        contractService.uploadAttachment(3L, "INITIAL", "new.docx", "application/msword",
+        contractService.uploadAttachment(3L, "new.docx", "application/msword",
                 java.io.InputStream.nullInputStream(), 100L);
 
         verify(localStorage).delete("contract/3/INITIAL_old.docx");
-        verify(attachmentMapper).update(any(ContractAttachment.class));
+        verify(localStorage).store(any(), argThat(key -> key.startsWith("contract/3/ONE_SEALED_")),
+                org.mockito.ArgumentMatchers.eq("application/msword"), org.mockito.ArgumentMatchers.eq(100L));
+        verify(attachmentMapper).update(argThat(a -> "ONE_SEALED".equals(a.getContractStatus())
+                && a.getStorageKey().startsWith("contract/3/ONE_SEALED_")));
+        verify(attachmentMapper, never()).insert(any());
+    }
+
+    @Test
+    void uploadAttachment_shouldKeepOnlyOneAttachmentWhenLegacyDataHasMultiple() {
+        Contract contract = new Contract();
+        contract.setId(3L);
+        contract.setUserId(100L);
+        contract.setStatus("BOTH_SEALED");
+        when(contractMapper.selectById(3L)).thenReturn(contract);
+        when(storageRouter.active()).thenReturn(localStorage);
+        when(localStorage.type()).thenReturn("local");
+        when(storageRouter.forType("local")).thenReturn(localStorage);
+
+        ContractAttachment first = new ContractAttachment();
+        first.setId(11L);
+        first.setStorageType("local");
+        first.setStorageKey("contract/3/INITIAL_old.docx");
+        ContractAttachment second = new ContractAttachment();
+        second.setId(12L);
+        second.setStorageType("local");
+        second.setStorageKey("contract/3/ONE_SEALED_old.docx");
+        when(attachmentMapper.selectAllByContractId(3L)).thenReturn(java.util.List.of(first, second));
+        when(attachmentMapper.selectByContractId(3L)).thenReturn(first);
+
+        contractService.uploadAttachment(3L, "new.docx", "application/msword",
+                java.io.InputStream.nullInputStream(), 100L);
+
+        verify(localStorage).delete("contract/3/INITIAL_old.docx");
+        verify(localStorage).delete("contract/3/ONE_SEALED_old.docx");
+        verify(attachmentMapper).deleteById(12L);
+        verify(attachmentMapper).update(first);
         verify(attachmentMapper, never()).insert(any());
     }
 
@@ -230,7 +274,7 @@ class ContractServiceTest {
         when(contractMapper.selectById(3L)).thenReturn(other);
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> contractService.getAttachment(3L, "INITIAL"));
+                () -> contractService.getAttachment(3L));
         assertEquals(40401, ex.getCode());
     }
 }

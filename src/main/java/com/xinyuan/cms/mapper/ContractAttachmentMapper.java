@@ -20,11 +20,7 @@ public interface ContractAttachmentMapper {
 
     int deleteByContractId(@Param("contractId") Long contractId);
 
-    int deleteByContractAndStatus(@Param("contractId") Long contractId,
-                                  @Param("contractStatus") String contractStatus);
+    ContractAttachment selectByContractId(@Param("contractId") Long contractId);
 
-    ContractAttachment selectByContractAndStatus(@Param("contractId") Long contractId,
-                                                 @Param("contractStatus") String contractStatus);
-
-    List<ContractAttachment> selectByContractId(@Param("contractId") Long contractId);
+    List<ContractAttachment> selectAllByContractId(@Param("contractId") Long contractId);
 }

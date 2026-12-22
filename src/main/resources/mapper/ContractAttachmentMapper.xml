@@ -19,16 +19,17 @@
         )
     </insert>
 
-    <!-- 覆盖：同一 (contract_id, contract_status) 更新原记录 -->
+    <!-- 覆盖：同一合同更新原记录 -->
     <update id="update" parameterType="com.xinyuan.cms.entity.ContractAttachment">
         UPDATE contract_attachment
-        SET original_name = #{originalName},
+        SET contract_status = #{contractStatus},
+            original_name = #{originalName},
             storage_type = #{storageType},
             storage_key = #{storageKey},
             file_size = #{fileSize},
             content_type = #{contentType},
             upload_time = CURRENT_TIMESTAMP
-        WHERE contract_id = #{contractId} AND contract_status = #{contractStatus}
+        WHERE id = #{id}
     </update>
 
     <delete id="deleteById">
@@ -39,20 +40,17 @@
         DELETE FROM contract_attachment WHERE contract_id = #{contractId}
     </delete>
 
-    <delete id="deleteByContractAndStatus">
-        DELETE FROM contract_attachment
-        WHERE contract_id = #{contractId} AND contract_status = #{contractStatus}
-    </delete>
-
-    <select id="selectByContractAndStatus" resultType="com.xinyuan.cms.entity.ContractAttachment">
-        SELECT <include refid="columns"/> FROM contract_attachment
-        WHERE contract_id = #{contractId} AND contract_status = #{contractStatus}
-    </select>
-
     <select id="selectByContractId" resultType="com.xinyuan.cms.entity.ContractAttachment">
         SELECT <include refid="columns"/> FROM contract_attachment
         WHERE contract_id = #{contractId}
-        ORDER BY contract_status ASC
+        ORDER BY id ASC
+        LIMIT 1
+    </select>
+
+    <select id="selectAllByContractId" resultType="com.xinyuan.cms.entity.ContractAttachment">
+        SELECT <include refid="columns"/> FROM contract_attachment
+        WHERE contract_id = #{contractId}
+        ORDER BY id ASC
     </select>
 
 </mapper>

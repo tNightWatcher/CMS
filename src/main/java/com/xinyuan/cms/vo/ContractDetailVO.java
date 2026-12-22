@@ -6,7 +6,6 @@ import com.xinyuan.cms.entity.ContractAttachment;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 合同详情视图对象。
@@ -22,7 +21,7 @@ public class ContractDetailVO {
     private Long invoiceId;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
-    private List<ContractAttachment> attachments;
+    private ContractAttachment attachment;
     private InvoiceBrief invoice;
 
     public static class InvoiceBrief {
@@ -73,7 +72,7 @@ public class ContractDetailVO {
         }
     }
 
-    public static ContractDetailVO from(Contract c, List<ContractAttachment> attachments) {
+    public static ContractDetailVO from(Contract c, ContractAttachment attachment) {
         ContractDetailVO vo = new ContractDetailVO();
         vo.setId(c.getId());
         vo.setPartyA(c.getPartyA());
@@ -84,7 +83,7 @@ public class ContractDetailVO {
         vo.setInvoiceId(c.getInvoiceId());
         vo.setCreateTime(c.getCreateTime());
         vo.setUpdateTime(c.getUpdateTime());
-        vo.setAttachments(attachments);
+        vo.setAttachment(attachment);
         return vo;
     }
 
@@ -160,12 +159,12 @@ public class ContractDetailVO {
         this.updateTime = updateTime;
     }
 
-    public List<ContractAttachment> getAttachments() {
-        return attachments;
+    public ContractAttachment getAttachment() {
+        return attachment;
     }
 
-    public void setAttachments(List<ContractAttachment> attachments) {
-        this.attachments = attachments;
+    public void setAttachment(ContractAttachment attachment) {
+        this.attachment = attachment;
     }
 
     public InvoiceBrief getInvoice() {

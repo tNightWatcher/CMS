@@ -50,9 +50,9 @@ class ContractApiControllerTest {
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", new byte[10]);
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> controller().uploadAttachment(1L, "INITIAL", file));
+                () -> controller().uploadAttachment(1L, file));
         assertEquals(41501, ex.getCode());
-        verify(contractService, never()).uploadAttachment(anyLong(), anyString(), anyString(), anyString(), any(), anyLong());
+        verify(contractService, never()).uploadAttachment(anyLong(), anyString(), anyString(), any(), anyLong());
     }
 
     @Test
@@ -61,7 +61,7 @@ class ContractApiControllerTest {
         MockMultipartFile file = new MockMultipartFile("file", "big.pdf", "application/pdf", big);
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> controller().uploadAttachment(1L, "INITIAL", file));
+                () -> controller().uploadAttachment(1L, file));
         assertEquals(41301, ex.getCode());
     }
 
@@ -72,10 +72,10 @@ class ContractApiControllerTest {
         ContractAttachment attachment = new ContractAttachment();
         attachment.setOriginalName("contract.docx");
         attachment.setContractStatus("INITIAL");
-        when(contractService.uploadAttachment(anyLong(), anyString(), anyString(), anyString(), any(), anyLong()))
+        when(contractService.uploadAttachment(anyLong(), anyString(), anyString(), any(), anyLong()))
                 .thenReturn(attachment);
 
-        Result<ContractAttachment> result = controller().uploadAttachment(1L, "INITIAL", file);
+        Result<ContractAttachment> result = controller().uploadAttachment(1L, file);
 
         assertEquals(0, result.getCode());
         assertEquals("contract.docx", result.getData().getOriginalName());
@@ -89,6 +89,14 @@ class ContractApiControllerTest {
 
         assertEquals(0, result.getCode());
         assertEquals("NO-1", result.getData().get("unlinkedInvoiceNo"));
+    }
+
+    @Test
+    void deleteAttachment_shouldDelegateToService() {
+        Result<Void> result = controller().deleteAttachment(1L);
+
+        assertEquals(0, result.getCode());
+        verify(contractService).deleteAttachment(1L);
     }
 
     @Test

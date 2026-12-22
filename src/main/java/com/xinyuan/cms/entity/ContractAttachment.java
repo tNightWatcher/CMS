@@ -3,13 +3,13 @@ package com.xinyuan.cms.entity;
 import java.time.LocalDateTime;
 
 /**
- * 合同附件实体（每个合同状态至多一个附件）。
+ * 合同附件实体（每份合同至多一个附件）。
  */
 public class ContractAttachment {
 
     private Long id;
     private Long contractId;
-    /** 所属合同状态：INITIAL / ONE_SEALED / BOTH_SEALED */
+    /** 上传时的合同状态：INITIAL / ONE_SEALED / BOTH_SEALED */
     private String contractStatus;
     private String originalName;
     /** 存储方式：local / oss */

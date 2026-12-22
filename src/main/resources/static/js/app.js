@@ -511,16 +511,16 @@
         }
     };
 
-    /* ---------------- 合同附件上传（按状态覆盖） ---------------- */
+    /* ---------------- 合同附件上传（每份合同至多一个，重复上传覆盖） ---------------- */
 
-    window.uploadAttachment = async function (contractId, status, input) {
-        if (!input.files.length) {
+    window.uploadAttachment = async function (contractId, input) {
+        if (!input || !input.files || !input.files.length) {
             return;
         }
         const formData = new FormData();
         formData.append("file", input.files[0]);
         try {
-            await cmsRequest("/api/contracts/" + contractId + "/attachments/" + status, {
+            await cmsRequest("/api/contracts/" + contractId + "/attachment", {
                 method: "POST",
                 body: formData
             });
@@ -532,12 +532,12 @@
         }
     };
 
-    window.deleteAttachment = async function (contractId, status) {
-        if (!confirm("确认删除该状态的附件？删除后不可恢复。")) {
+    window.deleteAttachment = async function (contractId) {
+        if (!confirm("确认删除该合同附件？删除后不可恢复。")) {
             return;
         }
         try {
-            await cmsRequest("/api/contracts/" + contractId + "/attachments/" + status, {method: "DELETE"});
+            await cmsRequest("/api/contracts/" + contractId + "/attachment", {method: "DELETE"});
             cmsToast("附件已删除", "success");
             cmsRefreshTab();
         } catch (e) {

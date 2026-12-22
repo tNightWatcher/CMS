@@ -411,7 +411,6 @@ public class PageController {
     public String contractDetail(@PathVariable Long id, Model model) {
         com.xinyuan.cms.vo.ContractDetailVO detail = contractService.getDetail(id);
         model.addAttribute("contract", detail);
-        model.addAttribute("statuses", ContractStatus.values());
         model.addAttribute("statusLabel", ContractStatus.labelOf(detail.getStatus()));
         prepareShell(model, MenuKey.CONTRACT_LIST.getKey(), "合同详情", "合同信息、盖章附件与关联发票");
         return "contract/detail";

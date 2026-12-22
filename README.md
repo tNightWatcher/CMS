@@ -1,6 +1,6 @@
 # CMS 合同管理平台
 
-一个面向中小团队的合同 / 发票管理工具：管理合同、关联发票、维护合同各状态附件、批量导入发票 Excel，并支持登录注册与多用户数据隔离。
+一个面向中小团队的合同 / 发票管理工具：管理合同、关联发票、维护合同附件、批量导入发票 Excel，并支持登录注册与多用户数据隔离。
 
 - 后端：Java 25 + Spring Boot 4.2 + MyBatis 4.0 + MySQL 8.4 LTS
 - 前端：Thymeleaf 服务端渲染 + Bootstrap 5（无前端构建链，PC / 移动端浏览器自适应）
@@ -11,8 +11,8 @@
 - **账号体系**：注册 / 登录 / 退出 / 当前用户；密码 BCrypt 哈希，会话令牌走 HttpOnly Cookie（页面）或 `Authorization: Bearer`（接口）
 - **数据隔离**：发票、合同按 `user_id` 强制过滤，非本人数据统一返回「资源不存在」
 - **发票管理**：列表多条件查询、详情（含商品明细）、手动新增 / 编辑 / 删除、批量导入 Excel（`.xls` / `.xlsx`）
-- **合同管理**：列表多条件查询、新增 / 编辑（手动填写）/ 删除、盖章附件按状态上传与预览
-- **合同状态与附件**：`INITIAL`（未签订）/ `ONE_SEALED`（单方签订）/ `BOTH_SEALED`（双方签订），每个状态至多一个附件（≤ 3M，支持 doc/docx/pdf 及常见图片）
+- **合同管理**：列表多条件查询、新增 / 编辑（手动填写）/ 删除、合同附件上传与预览
+- **合同状态与附件**：`INITIAL`（未签订）/ `ONE_SEALED`（单方签订）/ `BOTH_SEALED`（双方签订）；每份合同至多一个附件，重复上传覆盖（≤ 3M，支持 doc/docx/pdf 及常见图片）
 - **合同 - 发票 1:1 关联**：发票侧关联 / 取消关联，并提供可选合同列表弹窗查询
 - **文件存储可切换**：本地磁盘（默认）或阿里云 OSS，通过配置开关切换，历史附件按各自记录的存储方式读取
 
@@ -45,7 +45,7 @@
 │   │   └── CmsApplication.java
 │   ├── src/main/resources/
 │   │   ├── application.properties
-│   │   ├── db/schema.sql        # 建表脚本（5 张表）
+│   │   ├── db/schema.sql        # 建表脚本（6 张表）
 │   │   ├── mapper/*.xml         # MyBatis XML
 │   │   ├── templates/           # Thymeleaf 页面（auth / invoice / contract / fragments）
 │   │   └── static/              # css / js / favicon
@@ -207,9 +207,9 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 | POST | `/api/contracts` | 新增 |
 | PUT | `/api/contracts/{id}` | 编辑（允许任意状态切换 / 回退） |
 | DELETE | `/api/contracts/{id}` | 删除（已关联发票自动解绑，同时删除附件） |
-| POST | `/api/contracts/{id}/attachments/{status}` | 上传附件（按状态，同状态覆盖） |
-| GET | `/api/contracts/{id}/attachments/{status}` | 下载 / 预览（`?download=true` 强制下载） |
-| DELETE | `/api/contracts/{id}/attachments/{status}` | 删除附件 |
+| POST | `/api/contracts/{id}/attachment` | 上传附件（每份合同至多一个，重复上传覆盖） |
+| GET | `/api/contracts/{id}/attachment` | 下载 / 预览（`?download=true` 强制下载） |
+| DELETE | `/api/contracts/{id}/attachment` | 删除附件 |
 | GET | `/api/contracts/statuses` | 合同状态枚举 |
 
 页面路由：
@@ -257,7 +257,8 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 | `invoice` | 发票主表（一行一张发票，`invoice_no` 唯一，`contract_id` 唯一） |
 | `invoice_item` | 发票商品明细子表（一行一个商品） |
 | `contract` | 合同表（甲方 / 乙方 / 金额 / 签订日期 / 状态，`invoice_id` 唯一） |
-| `contract_attachment` | 合同附件表（`contract_id + contract_status` 唯一，每状态至多一个） |
+| `invoice_attachment` | 发票附件表（`invoice_id` 唯一，每张发票至多一个） |
+| `contract_attachment` | 合同附件表（`contract_id` 唯一，每份合同至多一个） |
 | `sys_user` | 系统用户表（`username` 唯一，`password_hash` 为 BCrypt） |
 
 详细字段与索引见 `docs/设计/2026-12-17-数据库表结构设计.md`。

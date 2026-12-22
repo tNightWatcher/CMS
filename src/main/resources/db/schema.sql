@@ -87,7 +87,8 @@ CREATE TABLE IF NOT EXISTS `invoice_attachment` (
 
 -- ------------------------------------------------------------
 -- 3. 合同表
--- ------------------------------------------------------------CREATE TABLE IF NOT EXISTS `contract` (
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `contract` (
     `id`            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
     `party_a`       VARCHAR(255)    NOT NULL COMMENT '甲方（卖方）名称',
     `party_b`       VARCHAR(255)    NOT NULL COMMENT '乙方（买方）名称',
@@ -109,12 +110,12 @@ CREATE TABLE IF NOT EXISTS `invoice_attachment` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='合同表';
 
 -- ------------------------------------------------------------
--- 4. 合同附件表
+-- 4. 合同附件表（每份合同至多一个附件，重复上传覆盖）
 -- ------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `contract_attachment` (
     `id`              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
     `contract_id`     BIGINT UNSIGNED NOT NULL COMMENT '所属合同 ID',
-    `contract_status` VARCHAR(32)     NOT NULL COMMENT '所属合同状态：INITIAL/ONE_SEALED/BOTH_SEALED',
+    `contract_status` VARCHAR(32)     NOT NULL COMMENT '上传时的合同状态：INITIAL/ONE_SEALED/BOTH_SEALED',
     `original_name`   VARCHAR(255)    NOT NULL COMMENT '原文件名',
     `storage_type`    VARCHAR(16)     NOT NULL DEFAULT 'local' COMMENT '存储方式：local/oss',
     `storage_key`     VARCHAR(512)    NOT NULL COMMENT '存储路径/对象 Key',
@@ -122,9 +123,8 @@ CREATE TABLE IF NOT EXISTS `contract_attachment` (
     `content_type`    VARCHAR(128)    DEFAULT NULL COMMENT 'MIME 类型',
     `upload_time`     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '上传时间',
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uk_attachment_contract_status` (`contract_id`, `contract_status`),
-    KEY `idx_attachment_contract` (`contract_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='合同附件表（每个合同状态至多一个附件）';
+    UNIQUE KEY `uk_attachment_contract` (`contract_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='合同附件表（每份合同至多一个附件）';
 
 -- ------------------------------------------------------------
 -- 5. 系统用户表（登录注册）

@@ -141,11 +141,10 @@ public class ContractApiController {
     }
 
     /**
-     * 2.6 附件上传（按状态，同状态覆盖）。
+     * 2.6 合同附件上传（每份合同至多一个，重复上传覆盖）。
      */
-    @PostMapping("/{id}/attachments/{status}")
+    @PostMapping("/{id}/attachment")
     public Result<ContractAttachment> uploadAttachment(@PathVariable Long id,
-                                                       @PathVariable String status,
                                                        @RequestParam("file") MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择要上传的附件");
@@ -153,37 +152,36 @@ public class ContractApiController {
         String originalName = file.getOriginalFilename();
         String ext = extensionOf(originalName);
         if (!ALLOWED_ATTACHMENT_EXT.contains(ext)) {
-            log.warn("附件上传失败：类型不允许, contractId={}, status={}, filename={}", id, status, originalName);
+            log.warn("附件上传失败：类型不允许, contractId={}, filename={}", id, originalName);
             throw new BusinessException(ErrorCode.ATTACHMENT_TYPE_NOT_ALLOWED,
                     "附件类型不允许，仅支持 doc/docx/pdf 及常见图片格式");
         }
         long maxBytes = environment.getProperty("app.attachment.max-size-bytes", Long.class, 3145728L);
         if (file.getSize() > maxBytes) {
-            log.warn("附件上传失败：大小超限, contractId={}, status={}, size={}, maxBytes={}",
-                    id, status, file.getSize(), maxBytes);
+            log.warn("附件上传失败：大小超限, contractId={}, size={}, maxBytes={}",
+                    id, file.getSize(), maxBytes);
             throw new BusinessException(ErrorCode.ATTACHMENT_TOO_LARGE, "附件大小不能超过 3M");
         }
         String contentType = CONTENT_TYPES.getOrDefault(ext, file.getContentType());
         try (InputStream in = file.getInputStream()) {
             ContractAttachment attachment = contractService.uploadAttachment(
-                    id, status, originalName, contentType, in, file.getSize());
+                    id, originalName, contentType, in, file.getSize());
             return Result.ok(attachment);
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
-            log.error("附件保存失败, contractId={}, status={}, filename={}", id, status, originalName, e);
+            log.error("附件保存失败, contractId={}, filename={}", id, originalName, e);
             throw new BusinessException(ErrorCode.STORAGE_ERROR, "附件保存失败: " + e.getMessage());
         }
     }
 
     /**
-     * 2.8 附件下载 / 预览。
+     * 2.8 合同附件下载 / 预览。
      */
-    @GetMapping("/{id}/attachments/{status}")
+    @GetMapping("/{id}/attachment")
     public ResponseEntity<InputStreamResource> downloadAttachment(@PathVariable Long id,
-                                                                  @PathVariable String status,
                                                                   @RequestParam(required = false, defaultValue = "false") boolean download) {
-        ContractAttachment attachment = contractService.getAttachment(id, status);
+        ContractAttachment attachment = contractService.getAttachment(id);
         InputStream in = contractService.loadAttachment(attachment);
         String filename = attachment.getOriginalName() == null ? "attachment" : attachment.getOriginalName();
         String encoded = URLEncoder.encode(filename, StandardCharsets.UTF_8).replace("+", "%20");
@@ -203,11 +201,11 @@ public class ContractApiController {
     }
 
     /**
-     * 2.9 附件删除。
+     * 2.9 合同附件删除。
      */
-    @DeleteMapping("/{id}/attachments/{status}")
-    public Result<Void> deleteAttachment(@PathVariable Long id, @PathVariable String status) {
-        contractService.deleteAttachment(id, status);
+    @DeleteMapping("/{id}/attachment")
+    public Result<Void> deleteAttachment(@PathVariable Long id) {
+        contractService.deleteAttachment(id);
         return Result.ok();
     }
 

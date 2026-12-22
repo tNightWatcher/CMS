@@ -84,8 +84,8 @@ public class ContractService {
 
     public ContractDetailVO getDetail(Long id) {
         Contract contract = getById(id);
-        List<ContractAttachment> attachments = attachmentMapper.selectByContractId(id);
-        ContractDetailVO vo = ContractDetailVO.from(contract, attachments);
+        ContractAttachment attachment = attachmentMapper.selectByContractId(id);
+        ContractDetailVO vo = ContractDetailVO.from(contract, attachment);
         if (contract.getInvoiceId() != null) {
             Invoice invoice = invoiceMapper.selectById(contract.getInvoiceId());
             if (invoice != null) {
@@ -155,7 +155,7 @@ public class ContractService {
             contractMapper.unbindInvoice(id);
         }
         // 删除附件记录与文件
-        List<ContractAttachment> attachments = attachmentMapper.selectByContractId(id);
+        List<ContractAttachment> attachments = attachmentMapper.selectAllByContractId(id);
         for (ContractAttachment a : attachments) {
             FileStorageService storage = storageRouter.forType(a.getStorageType());
             storage.delete(a.getStorageKey());
@@ -167,26 +167,30 @@ public class ContractService {
     }
 
     /**
-     * 上传/覆盖某状态的附件。
+     * 上传/覆盖合同附件（每份合同至多一个附件）。
      */
     @Transactional
-    public ContractAttachment uploadAttachment(Long contractId, String status, String originalName,
+    public ContractAttachment uploadAttachment(Long contractId, String originalName,
                                                String contentType, InputStream inputStream, long size) {
         // getById 内含数据隔离校验：非本人合同视为不存在
         Contract contract = getById(contractId);
-        String normalizedStatus = normalizeStatus(status, null);
-        if (normalizedStatus == null) {
-            log.warn("上传附件失败：非法的合同状态, contractId={}, status={}", contractId, status);
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "非法的合同状态: " + status);
-        }
+        String attachmentStatus = normalizeStatus(contract.getStatus(), ContractStatus.INITIAL.name());
         FileStorageService storage = storageRouter.active();
-        String key = buildKey(contractId, normalizedStatus, originalName);
+        String key = buildKey(contractId, attachmentStatus, originalName);
 
-        ContractAttachment existing = attachmentMapper.selectByContractAndStatus(contractId, normalizedStatus);
-        if (existing != null) {
+        List<ContractAttachment> existingAttachments = attachmentMapper.selectAllByContractId(contractId);
+        if (!existingAttachments.isEmpty()) {
+            ContractAttachment existing = existingAttachments.get(0);
+            // 兼容历史“按状态多附件”数据：保留首条并清理其余记录和文件
+            for (int i = 1; i < existingAttachments.size(); i++) {
+                ContractAttachment redundant = existingAttachments.get(i);
+                storageRouter.forType(redundant.getStorageType()).delete(redundant.getStorageKey());
+                attachmentMapper.deleteById(redundant.getId());
+            }
             // 覆盖：删除旧文件（旧存储类型可能不同）
             FileStorageService oldStorage = storageRouter.forType(existing.getStorageType());
             oldStorage.delete(existing.getStorageKey());
+            existing.setContractStatus(attachmentStatus);
             existing.setOriginalName(originalName);
             existing.setStorageType(storage.type());
             existing.setStorageKey(key);
@@ -195,13 +199,13 @@ public class ContractService {
             storage.store(inputStream, key, contentType, size);
             attachmentMapper.update(existing);
             log.info("覆盖上传合同附件成功, contractId={}, status={}, originalName={}, size={}",
-                    contractId, normalizedStatus, originalName, size);
-            return attachmentMapper.selectByContractAndStatus(contractId, normalizedStatus);
+                    contractId, attachmentStatus, originalName, size);
+            return attachmentMapper.selectByContractId(contractId);
         } else {
             storage.store(inputStream, key, contentType, size);
             ContractAttachment attachment = new ContractAttachment();
             attachment.setContractId(contractId);
-            attachment.setContractStatus(normalizedStatus);
+            attachment.setContractStatus(attachmentStatus);
             attachment.setOriginalName(originalName);
             attachment.setStorageType(storage.type());
             attachment.setStorageKey(key);
@@ -209,15 +213,15 @@ public class ContractService {
             attachment.setContentType(contentType);
             attachmentMapper.insert(attachment);
             log.info("上传合同附件成功, contractId={}, status={}, originalName={}, size={}",
-                    contractId, normalizedStatus, originalName, size);
+                    contractId, attachmentStatus, originalName, size);
             return attachment;
         }
     }
 
-    public ContractAttachment getAttachment(Long contractId, String status) {
+    public ContractAttachment getAttachment(Long contractId) {
         // 数据隔离：附件所属合同必须属于当前用户
         getById(contractId);
-        ContractAttachment attachment = attachmentMapper.selectByContractAndStatus(contractId, status);
+        ContractAttachment attachment = attachmentMapper.selectByContractId(contractId);
         if (attachment == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "附件不存在");
         }
@@ -229,16 +233,15 @@ public class ContractService {
     }
 
     @Transactional
-    public void deleteAttachment(Long contractId, String status) {
+    public void deleteAttachment(Long contractId) {
         // 数据隔离：附件所属合同必须属于当前用户
         getById(contractId);
-        ContractAttachment attachment = attachmentMapper.selectByContractAndStatus(contractId, status);
-        if (attachment == null) {
-            return;
+        List<ContractAttachment> attachments = attachmentMapper.selectAllByContractId(contractId);
+        for (ContractAttachment attachment : attachments) {
+            storageRouter.forType(attachment.getStorageType()).delete(attachment.getStorageKey());
         }
-        storageRouter.forType(attachment.getStorageType()).delete(attachment.getStorageKey());
-        attachmentMapper.deleteByContractAndStatus(contractId, status);
-        log.info("删除合同附件成功, contractId={}, status={}", contractId, status);
+        attachmentMapper.deleteByContractId(contractId);
+        log.info("删除合同附件成功, contractId={}", contractId);
     }
 
     private void validate(ContractDTO dto, boolean create) {

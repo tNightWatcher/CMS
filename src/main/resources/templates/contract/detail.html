@@ -28,52 +28,47 @@
                 <div class="col-12"><div class="text-muted small">乙方</div><div th:text="${contract.partyB}">-</div></div>
                 <div class="col-12"><div class="text-muted small">合同总金额</div><div class="fw-semibold text-start" th:text="${contract.totalAmount}">-</div></div>
                 <div class="col-12"><div class="text-muted small">合同日期</div><div th:text="${contract.contractDate}">-</div></div>
-                <div class="col-12"><div class="text-muted small">合同状态</div><div th:text="${statusLabel}">-</div></div>
                 <div class="col-12"><div class="text-muted small">创建日期</div><div th:text="${contract.createTime}">-</div></div>
                 <div class="col-12"><div class="text-muted small">更新时间</div><div th:text="${contract.updateTime}">-</div></div>
             </div>
         </div>
     </div>
 
-    <!-- 各状态附件 -->
+    <!-- 合同附件 -->
     <div class="card mb-3">
-        <div class="card-header fw-semibold">合同附件（每个状态至多一个，重复上传覆盖）</div>
+        <div class="card-header fw-semibold">合同附件（每份合同至多一个，重复上传覆盖）</div>
         <div class="card-body">
-            <div class="row g-3">
-                <div class="col-12 col-lg-4" th:each="s : ${statuses}"
-                     th:with="statusName=${s.name()}, slotAtts=${contract.attachments == null ? T(java.util.Collections).emptyList() : contract.attachments}">
-                    <div class="attachment-slot h-100">
-                        <div class="slot-title" th:text="${s.label}">状态</div>
-                        <div class="mb-2 small text-muted">
-                            仅支持 doc/docx/pdf 及常见图片，大小 ≤ 3M
-                        </div>
-
-                        <!-- 已有附件 -->
-                        <div th:each="att : ${slotAtts}"
-                             th:if="${att.contractStatus == statusName}" class="mb-2">
-                            <div class="small mb-1">
-                                <span th:text="${att.originalName}">文件名</span>
-                            </div>
-                            <div class="d-flex flex-wrap gap-1">
-                                <a class="btn btn-sm btn-outline-primary" target="_blank"
-                                   th:href="@{/api/contracts/{id}/attachments/{st}(id=${contract.id}, st=${statusName})}">预览</a>
-                                <a class="btn btn-sm btn-outline-secondary"
-                                   th:href="@{/api/contracts/{id}/attachments/{st}(id=${contract.id}, st=${statusName}, download=true)}">下载</a>
-                                <button type="button" class="btn btn-sm btn-outline-danger"
-                                        th:onclick="deleteAttachment([[${contract.id}]], [[${statusName}]])">删除</button>
-                            </div>
-                        </div>
-                        <div th:if="${!#lists.contains(slotAtts.![contractStatus], statusName)}">
-                            <span class="text-muted small">暂无附件</span>
-                        </div>
-
-                        <div class="mt-2">
-                            <input type="file" class="form-control form-control-sm"
-                                   accept=".doc,.docx,.pdf,.jpg,.jpeg,.png,.gif,.bmp,.webp"
-                                   th:onchange="uploadAttachment([[${contract.id}]], [[${statusName}]], this)">
-                        </div>
-                    </div>
+            <div class="mb-3">
+                <div class="text-muted small">合同状态</div>
+                <div class="fw-semibold" th:text="${statusLabel}">-</div>
+            </div>
+            <div class="mb-2 small text-muted">仅支持 doc/docx/pdf 及常见图片，大小 ≤ 3M</div>
+            <div th:if="${contract.attachment != null}" class="attachment-slot mb-2">
+                <div class="small mb-1">
+                    <span class="fw-semibold" th:text="${contract.attachment.originalName}">文件名</span>
+                    <span class="text-muted"
+                          th:if="${contract.attachment.fileSize != null}"
+                          th:text="'　' + ${contract.attachment.fileSize / 1024} + ' KB'"></span>
+                    <span class="text-muted"
+                          th:if="${contract.attachment.uploadTime != null}"
+                          th:text="'　上传于 ' + ${contract.attachment.uploadTime}"></span>
                 </div>
+                <div class="d-flex flex-wrap gap-1">
+                    <a class="btn btn-sm btn-outline-primary" target="_blank"
+                       th:href="@{/api/contracts/{id}/attachment(id=${contract.id})}">预览</a>
+                    <a class="btn btn-sm btn-outline-secondary"
+                       th:href="@{/api/contracts/{id}/attachment(id=${contract.id}, download=true)}">下载</a>
+                    <button type="button" class="btn btn-sm btn-outline-danger"
+                            th:onclick="deleteAttachment([[${contract.id}]])">删除</button>
+                </div>
+            </div>
+            <div th:if="${contract.attachment == null}" class="text-muted small mb-2">暂无附件</div>
+            <div>
+                <label class="form-label small mb-1"
+                       th:text="${contract.attachment != null} ? '重新上传（覆盖当前附件）' : '上传附件'">上传附件</label>
+                <input type="file" class="form-control form-control-sm"
+                       accept=".doc,.docx,.pdf,.jpg,.jpeg,.png,.gif,.bmp,.webp"
+                       th:onchange="uploadAttachment([[${contract.id}]], this)">
             </div>
         </div>
     </div>
