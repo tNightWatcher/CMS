@@ -10,5 +10,18 @@
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.8/css/bootstrap.min.css}">
     <!-- app.css 带版本号，避免浏览器缓存旧样式导致布局异常 -->
     <link rel="stylesheet" th:href="@{/css/app.css(v=${assetVersion})}">
+    <!-- 主题防闪烁：渲染前读取本地主题（白天/夜晚），与 app.js 的 cmsToggleTheme 配套 -->
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem("cms-theme") === "dark") {
+                    document.documentElement.classList.add("theme-dark");
+                    document.documentElement.setAttribute("data-bs-theme", "dark");
+                }
+            } catch (e) {
+                /* localStorage 不可用时忽略，保持白天模式 */
+            }
+        })();
+    </script>
 </head>
 </html>

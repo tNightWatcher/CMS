@@ -72,7 +72,7 @@ body {
     display: flex;
     flex-direction: column;
     transition: width 0.18s ease, flex-basis 0.18s ease;
-    overflow: hidden;
+    overflow: visible;
 }
 
 .cms-sidebar.is-collapsed {
@@ -115,8 +115,7 @@ body {
 
 .cms-sidebar-nav {
     flex: 1 1 auto;
-    overflow-y: auto;
-    overflow-x: hidden;
+    overflow: visible;
     padding: 0.5rem 0 1rem;
 }
 
@@ -157,6 +156,28 @@ body {
     color: #fff;
     text-decoration: none;
 }
+
+.cms-menu-parent { position: relative; }
+.cms-sidebar-nav { position: relative; }
+.cms-menu-parent-item { cursor: default; }
+.cms-menu-parent.is-active > .cms-menu-parent-item {
+    background-color: var(--cms-sidebar-bg-hover);
+    color: #fff;
+}
+.cms-menu-flyout {
+    display: none;
+    position: absolute;
+    z-index: 1100;
+    left: 100%;
+    top: 0;
+    min-width: 168px;
+    padding: 0.35rem 0;
+    background: var(--cms-sidebar-bg);
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 0 6px 6px 0;
+    box-shadow: 0 8px 24px rgba(0,0,0,.22);
+}
+.cms-menu-parent:hover .cms-menu-flyout { display: block; }
 
 .cms-menu-item.is-active {
     background-color: var(--cms-sidebar-bg-active);
@@ -208,6 +229,51 @@ body {
 
 .cms-sidebar-footer .cms-menu-item {
     border-left-color: transparent;
+}
+
+/* footer 行：收起菜单 + 主题切换（仅图标）同行；折叠态改为上下堆叠，适配 56px 宽 */
+.cms-sidebar-footer-row {
+    display: flex;
+    align-items: stretch;
+}
+
+.cms-sidebar-footer-row .cms-menu-item {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.cms-sidebar.is-collapsed .cms-sidebar-footer-row {
+    flex-direction: column;
+}
+
+.cms-menu-icon-btn {
+    flex: 0 0 auto;
+    border: none;
+    background: transparent;
+    color: var(--cms-sidebar-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 1.05rem;
+    cursor: pointer;
+}
+
+.cms-menu-icon-btn:hover {
+    background-color: var(--cms-sidebar-bg-hover);
+    color: var(--cms-sidebar-text-active);
+}
+
+/* 主题图标：白天显示月亮（点击进入夜晚），夜晚显示太阳 */
+.theme-icon-sun {
+    display: none;
+}
+
+html.theme-dark .theme-icon-moon {
+    display: none;
+}
+
+html.theme-dark .theme-icon-sun {
+    display: inline-block;
 }
 
 /* ---------- 右侧主区 ---------- */
@@ -396,12 +462,25 @@ body {
     gap: 0.15rem;
     padding: 0 0.4rem;
     border-left: 1px solid var(--cms-border);
-    background-color: #fff;
+    background-color: var(--cms-tabbar-bg, #fff);
 }
 
 .cms-tabbar-tools .cms-icon-btn {
     width: 26px;
     height: 26px;
+}
+
+/* 全屏按钮图标：默认显示「进入全屏」，全屏态（html.is-fullscreen，JS 同步）显示「退出全屏」 */
+.fs-icon-exit {
+    display: none;
+}
+
+html.is-fullscreen .fs-icon-enter {
+    display: none;
+}
+
+html.is-fullscreen .fs-icon-exit {
+    display: inline-block;
 }
 
 /* ---------- 页签右键悬浮菜单 ---------- */
@@ -800,6 +879,153 @@ html.cms-panel-root body {
     font-size: 1.35rem;
     letter-spacing: 1px;
     color: #212529;
+}
+
+/* ============================================================
+   夜晚模式（html.theme-dark，由侧边栏主题按钮 / localStorage 切换）
+   - 自定义 .cms-* 表面在此覆盖；Bootstrap 组件由 data-bs-theme="dark" 接管
+   ============================================================ */
+
+html.theme-dark {
+    --cms-body-bg: #12161d;
+    --cms-border: #2b323d;
+    --cms-tabbar-bg: #161b23;
+}
+
+html.theme-dark body {
+    color: #d6dce4;
+}
+
+/* ---------- 顶栏 / 图标按钮 ---------- */
+
+html.theme-dark .cms-header {
+    background-color: #1a2028;
+}
+
+html.theme-dark .cms-header-title {
+    color: #e6ebf2;
+}
+
+html.theme-dark .cms-header-sub,
+html.theme-dark .cms-header-user {
+    color: #8a919a;
+}
+
+html.theme-dark .cms-icon-btn {
+    color: #9aa4b0;
+}
+
+html.theme-dark .cms-icon-btn:hover {
+    background-color: #262d37;
+    color: #e6ebf2;
+}
+
+/* ---------- tab 行 / 页签 ---------- */
+
+html.theme-dark .cms-tabbar {
+    background-color: #161b23;
+}
+
+/* 全屏按钮所在工具区：跟随主题 */
+html.theme-dark .cms-tabbar-tools {
+    background-color: #161b23;
+}
+
+html.theme-dark .cms-tab {
+    background-color: #1b212b;
+    color: #9aa4b0;
+}
+
+html.theme-dark .cms-tab:hover {
+    background-color: #232b36;
+    color: #d6dce4;
+}
+
+html.theme-dark .cms-tab.is-active {
+    background-color: #12161d;
+    color: #7fb1f0;
+}
+
+html.theme-dark .cms-tab-close {
+    color: #6d7887;
+}
+
+html.theme-dark .cms-tab-close:hover {
+    background-color: #2b323d;
+    color: #c3ccd8;
+}
+
+html.theme-dark .cms-tab.is-pinned:not(.is-active) {
+    background-color: #1e2632;
+}
+
+html.theme-dark .cms-tab.is-pinned:not(.is-active):hover {
+    background-color: #26313f;
+}
+
+/* ---------- 页签右键菜单 ---------- */
+
+html.theme-dark .cms-tab-context-menu {
+    background-color: #1e242e;
+    color: #c8d0db;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+html.theme-dark .cms-tab-context-item:hover,
+html.theme-dark .cms-tab-context-item:focus-visible {
+    background-color: #2a323e;
+}
+
+html.theme-dark .cms-tab-context-item.is-disabled {
+    color: #5c6570;
+}
+
+html.theme-dark .cms-tab-context-item + .cms-tab-context-item {
+    border-top-color: #2b323d;
+}
+
+/* ---------- 页面内容（面包屑 / 表格 / 卡片） ---------- */
+
+html.theme-dark .cms-page-breadcrumb .sep {
+    color: #4a545f;
+}
+
+html.theme-dark .page-header h4 {
+    color: #e6ebf2;
+}
+
+html.theme-dark .table th {
+    background-color: #1c222c;
+}
+
+html.theme-dark .filter-card,
+html.theme-dark .cms-stat-card,
+html.theme-dark .cms-shortcut,
+html.theme-dark .card {
+    background-color: #1a2028;
+}
+
+html.theme-dark .cms-shortcut .shortcut-title {
+    color: #e6ebf2;
+}
+
+html.theme-dark .attachment-slot {
+    background: #171d26;
+    border-color: #39424e;
+}
+
+html.theme-dark .empty-state {
+    color: #6d7887;
+}
+
+/* ---------- 登录 / 注册页 ---------- */
+
+html.theme-dark .auth-page {
+    background: linear-gradient(135deg, #141922 0%, #1c2430 100%);
+}
+
+html.theme-dark .auth-brand {
+    color: #e6ebf2;
 }
 
 /* ==================== 移动端适配 ==================== */

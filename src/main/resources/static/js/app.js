@@ -219,6 +219,94 @@
         return String(value).replace("T", " ").substring(0, 19);
     };
 
+    /* ---------------- 全屏显示（类似浏览器 F11） ---------------- */
+
+    /**
+     * 全屏 / 退出全屏：作用于工作台主文档（左侧菜单 + tab 行 + 内容区整体）。
+     * 兼容标准 Fullscreen API 与旧版 webkit 前缀；仅由用户点击触发。
+     */
+    window.cmsToggleFullscreen = function () {
+        var doc = document;
+        var el = doc.documentElement;
+        var active = doc.fullscreenElement || doc.webkitFullscreenElement;
+        try {
+            var p;
+            if (active) {
+                var exit = doc.exitFullscreen || doc.webkitExitFullscreen;
+                if (exit) {
+                    p = exit.call(doc);
+                }
+            } else {
+                var enter = el.requestFullscreen || el.webkitRequestFullscreen;
+                if (enter) {
+                    p = enter.call(el);
+                }
+            }
+            if (p && typeof p.catch === "function") {
+                p.catch(function () {
+                    /* 用户快速按 Esc 等导致的中断，忽略 */
+                });
+            }
+        } catch (e) {
+            /* 浏览器不支持或被安全策略拦截时忽略 */
+        }
+    };
+
+    // 全屏状态变化时同步 html.is-fullscreen 类（控制工具按钮的进/出全屏图标切换）
+    function syncFullscreenState() {
+        var active = document.fullscreenElement || document.webkitFullscreenElement;
+        document.documentElement.classList.toggle("is-fullscreen", !!active);
+    }
+
+    document.addEventListener("fullscreenchange", syncFullscreenState);
+    document.addEventListener("webkitfullscreenchange", syncFullscreenState);
+
+    /* ---------------- 主题（白天 / 夜晚） ---------------- */
+
+    var THEME_KEY = "cms-theme";
+
+    function currentTheme() {
+        try {
+            return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
+        } catch (e) {
+            return "light";
+        }
+    }
+
+    /**
+     * 应用主题到当前文档：theme-dark 类驱动 app.css 的夜晚规则，
+     * data-bs-theme 驱动 Bootstrap 组件（表单 / 表格 / 弹窗 / 提示）。
+     */
+    window.cmsApplyTheme = function (theme) {
+        var dark = theme === "dark";
+        document.documentElement.classList.toggle("theme-dark", dark);
+        document.documentElement.setAttribute("data-bs-theme", dark ? "dark" : "light");
+    };
+
+    /**
+     * 切换白天 / 夜晚主题：写入 localStorage（同源 iframe 共享），
+     * 已打开的页签 iframe 通过 storage 事件自动跟随。
+     */
+    window.cmsToggleTheme = function () {
+        var next = currentTheme() === "dark" ? "light" : "dark";
+        try {
+            localStorage.setItem(THEME_KEY, next);
+        } catch (e) {
+            /* 忽略：无法持久化时仅当前页生效 */
+        }
+        window.cmsApplyTheme(next);
+    };
+
+    // 兜底同步一次（正常情况下 head 内联脚本已先行设置，避免闪烁）
+    window.cmsApplyTheme(currentTheme());
+
+    // 工作台切换主题时，同源的已打开 iframe 页签跟随刷新样式
+    window.addEventListener("storage", function (e) {
+        if (e.key === THEME_KEY) {
+            window.cmsApplyTheme(e.newValue === "dark" ? "dark" : "light");
+        }
+    });
+
     /* ---------------- 发票表单：商品明细行 ---------------- */
 
     window.addInvoiceItemRow = function () {

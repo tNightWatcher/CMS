@@ -42,20 +42,13 @@
         <!-- tab 行 -->
         <div class="cms-tabbar" id="cmsTabbar">
             <div class="cms-tabbar-tools">
-                <button type="button" class="cms-icon-btn" onclick="cmsReloadCurrentTab();" title="刷新当前页签">
-                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                        <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
-                        <path d="M21 3v6h-6"/>
+                <button type="button" class="cms-icon-btn" onclick="cmsToggleFullscreen()" title="全屏显示 / 退出全屏"
+                        aria-label="全屏显示 / 退出全屏">
+                    <svg class="fs-icon-enter" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                        <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>
                     </svg>
-                </button>
-                <button type="button" class="cms-icon-btn" onclick="cmsCloseOtherTabs();" title="关闭其他页签">
-                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                        <path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/>
-                    </svg>
-                </button>
-                <button type="button" class="cms-icon-btn" onclick="cmsCloseAllTabs();" title="关闭全部页签">
-                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                        <path d="M6 6l12 12M18 6L6 18"/>
+                    <svg class="fs-icon-exit" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                        <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>
                     </svg>
                 </button>
             </div>
