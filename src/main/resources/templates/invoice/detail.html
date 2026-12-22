@@ -138,7 +138,6 @@
             </div>
             <div th:if="${invoice.contract != null}">
                 <div class="row g-3 mb-3">
-                    <div class="col-12"><div class="text-muted small">合同 ID</div><div th:text="${invoice.contract.id}">-</div></div>
                     <div class="col-12"><div class="text-muted small">甲方</div><div th:text="${invoice.contract.partyA}">-</div></div>
                     <div class="col-12"><div class="text-muted small">乙方</div><div th:text="${invoice.contract.partyB}">-</div></div>
                     <div class="col-12"><div class="text-muted small">合同总金额</div><div class="text-start" th:text="${invoice.contract.totalAmount}">-</div></div>
