@@ -13,8 +13,19 @@
     </div>
 
     <nav class="cms-sidebar-nav" id="cmsSidebarNav">
-        <th:block th:each="group : ${menuGroups}" th:if="${group.title != null and !group.title.isEmpty()}">
-            <div class="cms-menu-parent">
+        <th:block th:each="group : ${menuGroups}">
+            <a class="cms-menu-item cms-menu-direct" th:if="${group.direct}"
+               th:classappend="${activeMenu != null and activeMenu == group.items[0].key} ? 'is-active' : ''"
+               th:href="@{${group.items[0].url}}"
+               th:attr="data-menu-key=${group.items[0].key},data-menu-title=${group.items[0].title},data-menu-url=${group.items[0].url}"
+               data-onclick="cmsOpenMenu(this, event)">
+                <span class="cms-menu-icon" th:utext="${group.items[0].icon}"></span>
+                <span class="cms-menu-label" th:text="${group.items[0].title}">消息中心</span>
+                <span class="cms-menu-badge" data-sidebar-message-count
+                      th:classappend="${unreadMessageCount == null or unreadMessageCount == 0} ? 'd-none' : ''"
+                      th:text="${unreadMessageCount} ?: 0">0</span>
+            </a>
+            <div class="cms-menu-parent" th:if="${!group.direct and group.title != null and !group.title.isEmpty()}">
                 <div class="cms-menu-item cms-menu-parent-item">
                     <span class="cms-menu-icon" th:utext="${group.items[0].icon}"></span>
                     <span class="cms-menu-label" th:text="${group.title}">菜单</span>

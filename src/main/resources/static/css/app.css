@@ -210,8 +210,23 @@ body {
     text-overflow: ellipsis;
 }
 
+.cms-menu-badge {
+    margin-left: auto;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #f59f00;
+    color: #fff;
+    font-size: 11px;
+    line-height: 19px;
+    text-align: center;
+    font-weight: 600;
+}
+
 .cms-sidebar.is-collapsed .cms-menu-label,
 .cms-sidebar.is-collapsed .cms-menu-group-title,
+.cms-sidebar.is-collapsed .cms-menu-badge,
 .cms-sidebar.is-collapsed .brand-text {
     display: none;
 }
@@ -932,6 +947,51 @@ html.theme-dark .cms-company-option-meta {
 html.theme-dark .cms-member-avatar {
     background: #25364d;
     color: #9ec5ff;
+}
+
+/* 消息中心 */
+.cms-message-card {
+    border-left: 3px solid transparent;
+}
+
+.cms-message-card.is-unread {
+    border-left-color: var(--bs-primary);
+    background-color: #f8fbff;
+}
+
+.cms-message-unread-dot {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    color: var(--bs-primary);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.cms-message-unread-dot::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--bs-primary);
+}
+
+.cms-message-invitation {
+    margin-top: 0.65rem;
+    padding-top: 0.65rem;
+    border-top: 1px dashed #d8dee6;
+    display: grid;
+    gap: 0.15rem;
+}
+
+html.theme-dark .cms-message-card.is-unread {
+    background-color: #202a38;
+    border-color: #3a4350;
+    border-left-color: #7eaef5;
+}
+
+html.theme-dark .cms-message-invitation {
+    border-top-color: #3a4350;
 }
 
 html.theme-dark .profile-avatar {

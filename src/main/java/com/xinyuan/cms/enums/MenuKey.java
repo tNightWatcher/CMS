@@ -10,6 +10,9 @@ public enum MenuKey {
     /** 工作台首页 */
     DASHBOARD("dashboard", "工作台", "home"),
 
+    /** 消息中心 */
+    MESSAGE_CENTER("messageCenter", "消息中心", "message"),
+
     /** 发票管理 */
     INVOICE_LIST("invoiceList", "发票管理", "invoice"),
 

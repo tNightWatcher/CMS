@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head}"></head>
+<body>
+<div class="cms-page">
+    <div class="cms-page-breadcrumb">
+        <a th:href="@{/}">工作台</a>
+        <span class="sep">/</span>
+        <span th:text="${pageTitle} ?: '消息中心'">消息中心</span>
+    </div>
+    <div class="page-header">
+        <div>
+            <h4 class="mb-1">消息中心</h4>
+            <div class="small text-muted">
+                当前未读 <span id="messageCenterUnreadCount">0</span> 条
+            </div>
+        </div>
+        <button type="button" class="btn btn-outline-secondary" id="markAllReadBtn"
+                onclick="markAllMessagesRead()">全部标为已读</button>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body py-2">
+            <div class="btn-group btn-group-sm" role="group" aria-label="消息筛选">
+                <button type="button" class="btn btn-primary active" data-message-filter="all"
+                        onclick="changeMessageFilter('all')">全部</button>
+                <button type="button" class="btn btn-outline-primary" data-message-filter="unread"
+                        onclick="changeMessageFilter('unread')">未读</button>
+                <button type="button" class="btn btn-outline-primary" data-message-filter="pending"
+                        onclick="changeMessageFilter('pending')">待处理</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="messageList" aria-live="polite">
+        <div class="card"><div class="card-body text-center text-muted py-4">加载中…</div></div>
+    </div>
+    <nav class="mt-3" aria-label="消息分页">
+        <ul class="pagination pagination-sm mb-0" id="messagePager"></ul>
+    </nav>
+</div>
+
+<div id="toastContainer" class="position-fixed top-0 end-0 p-3" style="z-index:1080; max-width:360px;"></div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+<script th:src="@{/js/message.js(v=${assetVersion})}"></script>
+</body>
+</html>

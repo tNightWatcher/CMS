@@ -46,4 +46,23 @@ class MenuServiceTest {
         assertEquals("/companies", menuService.urlOf("companyCenter"));
         assertEquals("/companies/current", menuService.urlOf("companyCurrent"));
     }
+
+    @Test
+    void shouldContainMessageCenterAsDirectTopLevelMenu() {
+        MenuService menuService = new MenuService();
+
+        List<MenuGroupVO> groups = menuService.buildMenuGroups(null);
+        MenuGroupVO messageGroup = groups.stream()
+                .filter(group -> "消息中心".equals(group.getTitle()))
+                .findFirst()
+                .orElse(null);
+
+        assertNotNull(messageGroup);
+        assertTrue(messageGroup.isDirect());
+        assertEquals(1, messageGroup.getItems().size());
+        assertEquals("messageCenter", messageGroup.getItems().get(0).getKey());
+        assertEquals("/messages", messageGroup.getItems().get(0).getUrl());
+        assertEquals("/messages", menuService.urlOf("messageCenter"));
+        assertEquals(messageGroup, groups.get(groups.size() - 1));
+    }
 }

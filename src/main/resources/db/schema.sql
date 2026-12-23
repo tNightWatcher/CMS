@@ -170,7 +170,26 @@ CREATE TABLE IF NOT EXISTS `company_invitation` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='公司成员邀请表';
 
 -- ------------------------------------------------------------
--- 6. 系统用户表（登录注册）
+-- 6. 站内消息表（当前承载收到的公司邀请，后续扩展系统通知）
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `user_message` (
+    `id`                 BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `recipient_user_id`  BIGINT UNSIGNED NOT NULL COMMENT '接收用户 ID',
+    `type`               VARCHAR(32)     NOT NULL COMMENT '消息类型：COMPANY_INVITATION / SYSTEM 等',
+    `title`              VARCHAR(160)    NOT NULL COMMENT '消息标题',
+    `content`            VARCHAR(1000)   DEFAULT NULL COMMENT '消息内容',
+    `business_type`      VARCHAR(32)     DEFAULT NULL COMMENT '关联业务类型，如 COMPANY_INVITATION',
+    `business_id`        BIGINT UNSIGNED DEFAULT NULL COMMENT '关联业务主键，如邀请 ID',
+    `action_url`         VARCHAR(512)    DEFAULT NULL COMMENT '可选站内跳转地址（由后端可信生成）',
+    `read_at`            DATETIME        DEFAULT NULL COMMENT '已读时间，NULL 表示未读',
+    `create_time`        DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (`id`),
+    KEY `idx_message_recipient_read` (`recipient_user_id`, `read_at`, `create_time`),
+    KEY `idx_message_business` (`business_type`, `business_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户站内消息表';
+
+-- ------------------------------------------------------------
+-- 7. 系统用户表（登录注册）
 -- ------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `sys_user` (
     `id`              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',

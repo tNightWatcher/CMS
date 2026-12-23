@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xinyuan.cms.mapper.UserMessageMapper">
+
+    <sql id="columns">
+        id, recipient_user_id, type, title, content, business_type, business_id,
+        action_url, read_at, create_time
+    </sql>
+
+    <insert id="insert" parameterType="com.xinyuan.cms.entity.UserMessage"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO user_message (
+            recipient_user_id, type, title, content, business_type, business_id, action_url, read_at
+        ) VALUES (
+            #{recipientUserId}, #{type}, #{title}, #{content}, #{businessType}, #{businessId}, #{actionUrl}, #{readAt}
+        )
+    </insert>
+
+    <select id="selectById" resultType="com.xinyuan.cms.entity.UserMessage">
+        SELECT <include refid="columns"/> FROM user_message WHERE id = #{id}
+    </select>
+
+    <sql id="messageWhere">
+        WHERE m.recipient_user_id = #{userId}
+        <if test="filter == 'unread'">
+            AND m.read_at IS NULL
+        </if>
+        <if test="filter == 'pending'">
+            AND m.business_type = 'COMPANY_INVITATION'
+            AND i.status = 'PENDING'
+            AND i.expires_at &gt; NOW()
+            AND c.status = 'ACTIVE'
+        </if>
+    </sql>
+
+    <sql id="voSelect">
+        SELECT m.id, m.type, m.title, m.content, m.business_type, m.business_id, m.action_url,
+               m.read_at, m.create_time,
+               i.status AS invitation_status,
+               i.expires_at AS invitation_expires_at,
+               c.id AS invitation_company_id,
+               c.name AS invitation_company_name,
+               inviter.username AS inviter_username,
+               COALESCE(NULLIF(inviter.nickname, ''), inviter.username) AS inviter_display_name
+        FROM user_message m
+        LEFT JOIN company_invitation i
+          ON m.business_type = 'COMPANY_INVITATION' AND i.id = m.business_id
+        LEFT JOIN company c ON c.id = i.company_id
+        LEFT JOIN sys_user inviter ON inviter.id = i.inviter_user_id
+    </sql>
+
+    <select id="selectByRecipient" resultType="com.xinyuan.cms.vo.MessageVO">
+        <include refid="voSelect"/>
+        <include refid="messageWhere"/>
+        ORDER BY m.create_time DESC, m.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByRecipient" resultType="long">
+        SELECT COUNT(1)
+        FROM user_message m
+        LEFT JOIN company_invitation i
+          ON m.business_type = 'COMPANY_INVITATION' AND i.id = m.business_id
+        LEFT JOIN company c ON c.id = i.company_id
+        <include refid="messageWhere"/>
+    </select>
+
+    <select id="countUnread" resultType="long">
+        SELECT COUNT(1) FROM user_message
+        WHERE recipient_user_id = #{userId} AND read_at IS NULL
+    </select>
+
+    <update id="markRead">
+        UPDATE user_message
+        SET read_at = #{readAt}
+        WHERE id = #{id} AND recipient_user_id = #{userId} AND read_at IS NULL
+    </update>
+
+    <update id="markAllRead">
+        UPDATE user_message
+        SET read_at = #{readAt}
+        WHERE recipient_user_id = #{userId} AND read_at IS NULL
+    </update>
+
+    <update id="markReadByBusiness">
+        UPDATE user_message
+        SET read_at = #{readAt}
+        WHERE recipient_user_id = #{userId}
+          AND business_type = #{businessType}
+          AND business_id = #{businessId}
+          AND read_at IS NULL
+    </update>
+
+</mapper>

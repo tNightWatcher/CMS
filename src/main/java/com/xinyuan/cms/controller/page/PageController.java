@@ -15,6 +15,7 @@ import com.xinyuan.cms.service.CompanyService;
 import com.xinyuan.cms.service.ContractService;
 import com.xinyuan.cms.service.InvoiceService;
 import com.xinyuan.cms.service.MenuService;
+import com.xinyuan.cms.service.MessageService;
 import com.xinyuan.cms.vo.ContractDetailVO;
 import com.xinyuan.cms.vo.InvoiceDetailVO;
 import org.springframework.stereotype.Controller;
@@ -47,17 +48,20 @@ public class PageController {
     private final InvoiceService invoiceService;
     private final ContractService contractService;
     private final CompanyService companyService;
+    private final MessageService messageService;
     private final MenuService menuService;
     private final UiProperties uiProperties;
 
     public PageController(InvoiceService invoiceService,
                           ContractService contractService,
                           CompanyService companyService,
+                          MessageService messageService,
                           MenuService menuService,
                           UiProperties uiProperties) {
         this.invoiceService = invoiceService;
         this.contractService = contractService;
         this.companyService = companyService;
+        this.messageService = messageService;
         this.menuService = menuService;
         this.uiProperties = uiProperties;
     }
@@ -449,7 +453,7 @@ public class PageController {
         model.addAttribute("pageSubtitle", pageSubtitle);
         model.addAttribute("pageSizeMax", uiProperties.effectivePageSizeMax());
         model.addAttribute("myCompanies", companyService.listMyCompanies());
-        model.addAttribute("pendingInviteCount", companyService.countMyPendingInvitations());
+        model.addAttribute("unreadMessageCount", messageService.countUnread());
     }
 
     /**

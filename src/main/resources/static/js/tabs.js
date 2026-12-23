@@ -168,6 +168,9 @@
         if (path === "/profile") {
             return "个人信息";
         }
+        if (path === "/messages") {
+            return "消息中心";
+        }
         if (path === "/companies") {
             return "公司中心";
         }
@@ -243,6 +246,9 @@
         }
         if (path === "/contracts/new") {
             return "contract:new";
+        }
+        if (path === "/messages") {
+            return "messages";
         }
         if (/^\/contracts\/\d+\/edit$/.test(path)) {
             return "contract:edit";
@@ -460,12 +466,14 @@
      */
     function syncMenuHighlight(tab) {
         let menuKey = null;
-        if (tab.key === HOME_KEY) {
-            menuKey = "dashboard";
-        } else if (tab.key && tab.key.indexOf("menu:") === 0) {
-            const parts = tab.key.split(":");
-            menuKey = parts[1] || null;
-        }
+            if (tab.key === HOME_KEY) {
+                menuKey = "dashboard";
+            } else if (tab.key && tab.key.indexOf("menu:") === 0) {
+                const parts = tab.key.split(":");
+                menuKey = parts[1] || null;
+            } else if (tab.key === "family:messages") {
+                menuKey = "messageCenter";
+            }
         if (menuKey) {
             highlightMenu(menuKey);
         }

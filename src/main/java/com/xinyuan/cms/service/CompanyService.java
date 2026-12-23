@@ -6,10 +6,12 @@ import com.xinyuan.cms.entity.Company;
 import com.xinyuan.cms.entity.CompanyInvitation;
 import com.xinyuan.cms.entity.CompanyMember;
 import com.xinyuan.cms.entity.User;
+import com.xinyuan.cms.entity.UserMessage;
 import com.xinyuan.cms.mapper.CompanyInvitationMapper;
 import com.xinyuan.cms.mapper.CompanyMapper;
 import com.xinyuan.cms.mapper.CompanyMemberMapper;
 import com.xinyuan.cms.mapper.UserMapper;
+import com.xinyuan.cms.mapper.UserMessageMapper;
 import com.xinyuan.cms.security.AuthContext;
 import com.xinyuan.cms.security.CurrentUser;
 import com.xinyuan.cms.vo.CompanyInvitationVO;
@@ -45,15 +47,18 @@ public class CompanyService {
     private final CompanyMemberMapper memberMapper;
     private final CompanyInvitationMapper invitationMapper;
     private final UserMapper userMapper;
+    private final UserMessageMapper messageMapper;
 
     public CompanyService(CompanyMapper companyMapper,
                           CompanyMemberMapper memberMapper,
                           CompanyInvitationMapper invitationMapper,
-                          UserMapper userMapper) {
+                          UserMapper userMapper,
+                          UserMessageMapper messageMapper) {
         this.companyMapper = companyMapper;
         this.memberMapper = memberMapper;
         this.invitationMapper = invitationMapper;
         this.userMapper = userMapper;
+        this.messageMapper = messageMapper;
     }
 
     /**
@@ -232,6 +237,14 @@ public class CompanyService {
         invitation.setStatus(INVITATION_PENDING);
         invitation.setExpiresAt(LocalDateTime.now().plusDays(INVITATION_EXPIRE_DAYS));
         invitationMapper.insert(invitation);
+        UserMessage message = new UserMessage();
+        message.setRecipientUserId(invitee.getId());
+        message.setType(MessageService.TYPE_COMPANY_INVITATION);
+        message.setTitle(company.getName() + "邀请你加入");
+        message.setContent("你收到来自「" + company.getName() + "」的公司邀请。");
+        message.setBusinessType(MessageService.TYPE_COMPANY_INVITATION);
+        message.setBusinessId(invitation.getId());
+        messageMapper.insert(message);
         log.info("发送公司邀请成功, companyId={}, inviteeUserId={}", companyId, invitee.getId());
         return invitationMapper.selectVoById(invitation.getId());
     }
@@ -302,6 +315,7 @@ public class CompanyService {
             memberMapper.insert(member);
             log.info("接受公司邀请, companyId={}, userId={}", company.getId(), userId);
         }
+        messageMapper.markReadByBusiness(userId, MessageService.TYPE_COMPANY_INVITATION, invitationId, now);
         return invitationMapper.selectVoById(invitationId);
     }
 

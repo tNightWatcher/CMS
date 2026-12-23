@@ -10,6 +10,8 @@ public class MenuGroupVO {
 
     private String title;
     private List<MenuItemVO> items = new ArrayList<>();
+    /** true 表示该分组直接渲染为一级菜单链接，不显示二级弹出菜单 */
+    private boolean direct;
 
     public MenuGroupVO() {
     }
@@ -35,5 +37,13 @@ public class MenuGroupVO {
 
     public void setItems(List<MenuItemVO> items) {
         this.items = items == null ? new ArrayList<>() : items;
+    }
+
+    public boolean isDirect() {
+        return direct;
+    }
+
+    public void setDirect(boolean direct) {
+        this.direct = direct;
     }
 }

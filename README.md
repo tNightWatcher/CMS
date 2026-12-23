@@ -17,6 +17,7 @@
 - **角色权限**：公司内只有管理员和普通成员；两种角色都可以查看并新增、编辑、删除本公司全部业务数据；仅管理员可编辑/删除公司（默认公司不可删除）、邀请/移除成员、转让管理员
 - **公司切换与逻辑删除**：用户可在顶部切换自己所属的有效公司；普通公司仅逻辑删除，业务数据保留但不可访问；发票号码按公司内唯一，禁止跨公司关联发票与合同
 - **公司管理菜单**：左侧菜单新增“公司管理”分组，子菜单包含“公司中心”和“当前公司管理”
+- **消息中心**：右上角铃铛和左侧“消息中心”菜单进入同一页面，统一接收并处理收到的公司邀请，展示未读数量，支持标记已读；消息模型可扩展后续系统通知
 - **页面不展示内部 ID**：发票、合同、候选合同、公司中心及公司切换器不显示数据库主键；仅使用发票号码、名称、日期等可读信息
 - **发票管理**：列表多条件查询、详情（含商品明细）、手动新增 / 编辑 / 删除、批量导入 Excel（`.xls` / `.xlsx`）
 - **合同管理**：列表多条件查询、新增 / 编辑（手动填写）/ 删除、合同附件上传与预览；编辑页同步展示合同附件框与关联发票框
@@ -45,18 +46,18 @@
 7_CMS/
 ├── cms/                         # 应用工程
 │   ├── src/main/java/com/xinyuan/cms/
-│   │   ├── controller/api/      # REST 接口（/api/auth、/api/profile、/api/companies、/api/invoices、/api/contracts）
+│   │   ├── controller/api/      # REST 接口（/api/auth、/api/profile、/api/companies、/api/messages、/api/invoices、/api/contracts）
 │   │   ├── controller/page/     # 页面控制器（只调用 service + 返回视图名）
-│   │   ├── service/             # 业务逻辑（发票、导入、合同、认证、个人信息、公司成员与邀请）
+│   │   ├── service/             # 业务逻辑（发票、导入、合同、认证、个人信息、公司成员与邀请、消息中心）
 │   │   ├── mapper/              # MyBatis Mapper 接口
 │   │   ├── entity/ dto/ vo/ enums/ common/ security/ storage/ config/
 │   │   └── CmsApplication.java
 │   ├── src/main/resources/
 │   │   ├── application.properties
-│   │   ├── db/schema.sql        # 建表脚本（9 张表）
-│   │   ├── db/upgrade-user-profile.sql / upgrade-company-collaboration.sql  # 已有库升级脚本
+│   │   ├── db/schema.sql        # 建表脚本（10 张表）
+│   │   ├── db/upgrade-user-profile.sql / upgrade-company-collaboration.sql / upgrade-message-center.sql  # 已有库升级脚本
 │   │   ├── mapper/*.xml         # MyBatis XML
-│   │   ├── templates/           # Thymeleaf 页面（auth / profile / company / invoice / contract / fragments）
+│   │   ├── templates/           # Thymeleaf 页面（auth / profile / company / message / invoice / contract / fragments）
 │   │   └── static/              # css / js / favicon / 100 个内置默认头像
 │   ├── src/test/java/           # 接口与 Service 测试
 │   ├── pom.xml
@@ -88,6 +89,7 @@ CREATE DATABASE cms DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 
 1. `cms/src/main/resources/db/upgrade-user-profile.sql`：增加手机号、头像字段与随机默认头像；
 2. `cms/src/main/resources/db/upgrade-company-collaboration.sql`：创建公司/成员/邀请表，为每个旧用户创建默认公司，并把原 `user_id` 下的发票、合同迁移到默认公司。
+3. `cms/src/main/resources/db/upgrade-message-center.sql`：创建通用消息表，并将已有公司邀请补录为消息。
 
 ### 3. 配置环境变量
 
@@ -251,15 +253,25 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 | POST | `/api/companies/{id}/invitations` | 管理员按用户名或手机号邀请成员 |
 | GET | `/api/companies/{id}/invitations` | 管理员查看待处理邀请 |
 | DELETE | `/api/companies/{id}/invitations/{invitationId}` | 管理员取消邀请 |
-| GET | `/api/companies/invitations/mine` | 我收到的待处理邀请 |
+| GET | `/api/companies/invitations/mine` | 我收到的待处理邀请（兼容接口，页面使用消息中心） |
 | POST | `/api/companies/invitations/{invitationId}/accept` | 接受邀请 |
 | POST | `/api/companies/invitations/{invitationId}/reject` | 拒绝邀请 |
+
+消息中心接口（`/api/messages`，需登录，仅操作本人消息）：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/messages` | 我的消息列表，支持 `filter=all/unread/pending` 与分页 |
+| GET | `/api/messages/unread-count` | 我的未读消息数 |
+| PUT | `/api/messages/{id}/read` | 标记单条消息为已读（仅本人） |
+| PUT | `/api/messages/read-all` | 全部标为已读 |
 
 页面路由：
 
 - 认证：`/login`、`/register`、`POST /logout`
 - 个人信息：`/profile`（点击右上角用户昵称/头像进入，不在左侧菜单）
-- 公司：`/companies`（公司中心、收到的邀请、创建公司）、`/companies/{id}`（成员与公司管理）
+- 公司：`/companies`（我的公司、创建公司）、`/companies/current`（当前公司管理）、`/companies/{id}`（成员与公司管理）
+- 消息：`/messages`（消息中心，顶部铃铛与左侧菜单共用同一页签）
 - 工作台：`/`（左侧菜单 + 右侧内容区首页）、`/workspace`（页签入口页，`?url=/invoices` 可直接打开指定业务页签）
 - 发票：`/invoices`（列表）、`/invoices/new`、`/invoices/{id}`、`/invoices/{id}/edit`、`/invoices/import`
 - 合同：`/contracts`（列表）、`/contracts/new`、`/contracts/{id}`、`/contracts/{id}/edit`
@@ -310,6 +322,7 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 | `company` | 公司表，名称不唯一；`default_company=1` 为注册默认公司，不允许删除 |
 | `company_member` | 公司成员关系（`company_id + user_id` 唯一），角色 `ADMIN` / `MEMBER`，每家公司仅一名管理员 |
 | `company_invitation` | 公司邀请，状态 `PENDING/ACCEPTED/REJECTED/CANCELED/EXPIRED`，接受后才产生成员关系 |
+| `user_message` | 用户站内消息（通用类型、标题内容、关联业务、已读时间等），当前承载收到的公司邀请 |
 
 详细字段与索引见 `docs/设计/2026-12-17-数据库表结构设计.md`。
 

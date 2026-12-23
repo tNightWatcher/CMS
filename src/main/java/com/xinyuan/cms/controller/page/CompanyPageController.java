@@ -23,7 +23,6 @@ public class CompanyPageController {
     public String companyCenter(Model model) {
         model.addAttribute("pageTitle", "公司中心");
         model.addAttribute("companies", companyService.listMyCompanies());
-        model.addAttribute("invitations", companyService.listMyInvitations());
         return "company/index";
     }
 

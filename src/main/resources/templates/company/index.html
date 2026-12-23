@@ -13,47 +13,6 @@
         <button type="button" class="btn btn-primary" onclick="openCompanyCreateModal()">＋ 创建公司</button>
     </div>
 
-    <div class="card mb-3" id="invitations" th:if="${!#lists.isEmpty(invitations)}">
-        <div class="card-header fw-semibold">
-            收到的邀请
-            <span class="badge rounded-pill text-bg-warning ms-1" th:text="${#lists.size(invitations)}">1</span>
-        </div>
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead>
-                    <tr>
-                        <th>公司</th>
-                        <th>邀请人</th>
-                        <th>邀请时间</th>
-                        <th>有效期至</th>
-                        <th class="text-end">操作</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <tr th:each="inv : ${invitations}">
-                        <td>
-                            <div class="fw-semibold" th:text="${inv.companyName}">公司名称</div>
-                        </td>
-                        <td>
-                            <span th:text="${inv.inviterDisplayName}">邀请人</span>
-                            <div class="small text-muted" th:text="'@' + ${inv.inviterUsername}">@user</div>
-                        </td>
-                        <td th:text="${inv.createTime}">-</td>
-                        <td th:text="${inv.expiresAt}">-</td>
-                        <td class="text-end text-nowrap">
-                            <button type="button" class="btn btn-sm btn-primary"
-                                    th:onclick="respondCompanyInvitation([[${inv.id}]], true)">接受</button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary"
-                                    th:onclick="respondCompanyInvitation([[${inv.id}]], false)">拒绝</button>
-                        </td>
-                    </tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
     <div class="card">
         <div class="card-header fw-semibold">我的公司</div>
         <div class="card-body p-0">

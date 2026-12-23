@@ -10,6 +10,7 @@ import com.xinyuan.cms.mapper.CompanyInvitationMapper;
 import com.xinyuan.cms.mapper.CompanyMapper;
 import com.xinyuan.cms.mapper.CompanyMemberMapper;
 import com.xinyuan.cms.mapper.UserMapper;
+import com.xinyuan.cms.mapper.UserMessageMapper;
 import com.xinyuan.cms.security.AuthContext;
 import com.xinyuan.cms.service.CompanyService;
 import com.xinyuan.cms.vo.CompanyInvitationVO;
@@ -50,6 +51,8 @@ class CompanyServiceTest {
     private CompanyInvitationMapper invitationMapper;
     @Mock
     private UserMapper userMapper;
+    @Mock
+    private UserMessageMapper messageMapper;
     @InjectMocks
     private CompanyService companyService;
 
@@ -185,6 +188,11 @@ class CompanyServiceTest {
                 Long.valueOf(80L).equals(inv.getCompanyId())
                         && Long.valueOf(200L).equals(inv.getInviteeUserId())
                         && "PENDING".equals(inv.getStatus()) && inv.getExpiresAt().isAfter(LocalDateTime.now())));
+        verify(messageMapper).insert(org.mockito.ArgumentMatchers.argThat(msg ->
+                Long.valueOf(200L).equals(msg.getRecipientUserId())
+                        && Long.valueOf(500L).equals(msg.getBusinessId())
+                        && "COMPANY_INVITATION".equals(msg.getType())
+                        && msg.getReadAt() == null));
         verify(memberMapper, never()).insert(any());
     }
 
@@ -209,6 +217,9 @@ class CompanyServiceTest {
         verify(memberMapper).insert(org.mockito.ArgumentMatchers.argThat(m ->
                 Long.valueOf(80L).equals(m.getCompanyId()) && Long.valueOf(200L).equals(m.getUserId())
                         && "MEMBER".equals(m.getRole())));
+        verify(messageMapper).markReadByBusiness(org.mockito.ArgumentMatchers.eq(200L),
+                org.mockito.ArgumentMatchers.eq("COMPANY_INVITATION"),
+                org.mockito.ArgumentMatchers.eq(500L), any());
     }
 
     @Test

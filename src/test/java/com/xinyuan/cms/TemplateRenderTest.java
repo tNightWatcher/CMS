@@ -33,20 +33,10 @@ class TemplateRenderTest {
         Map<String, Object> variables = baseVariables("公司中心");
         CompanyVO company = company();
         variables.put("companies", List.of(company));
-        CompanyInvitationVO invitation = new CompanyInvitationVO();
-        invitation.setId(9L);
-        invitation.setCompanyId(20L);
-        invitation.setCompanyName("邀请方公司");
-        invitation.setInviterDisplayName("张三");
-        invitation.setInviterUsername("zhangsan");
-        invitation.setExpiresAt(LocalDateTime.now().plusDays(3));
-        variables.put("invitations", List.of(invitation));
-
         String html = render("company/index", variables, "/companies");
 
         assertTrue(html.contains("公司中心"));
         assertTrue(html.contains("盛源食品有限公司"));
-        assertTrue(html.contains("邀请方公司"));
         assertTrue(html.contains("company.js"));
         assertFalse(html.contains("公司名称 / ID"));
     }
@@ -78,12 +68,12 @@ class TemplateRenderTest {
     }
 
     @Test
-    void workspaceShell_shouldRenderCompanySwitcherAndInviteBadge() {
+    void workspaceShell_shouldRenderCompanySwitcherAndMessageCenterMenu() {
         Map<String, Object> variables = baseVariables("工作台");
         variables.put("pageSubtitle", "");
         variables.put("maxTabs", 20);
         variables.put("menuGroups", new MenuService().buildMenuGroups(null));
-        variables.put("pendingInviteCount", 2);
+        variables.put("unreadMessageCount", 2);
         variables.put("myCompanies", List.of(company()));
         AuthContext.CurrentUser user = new AuthContext.CurrentUser(100L, "alice", "Alice", "13800138000",
                 "/api/profile/avatar?v=x", "tok",
@@ -95,13 +85,28 @@ class TemplateRenderTest {
         assertTrue(html.contains("data-company-option"));
         assertTrue(html.contains("盛源食品有限公司"));
         assertTrue(html.contains("headerCreateCompanyModal"));
-        assertTrue(html.contains("data-header-invite-badge"));
+        assertTrue(html.contains("data-message-unread-count"));
         assertTrue(html.contains("data-current-user-name"));
         assertTrue(html.contains("公司管理"));
         assertTrue(html.contains("公司中心"));
         assertTrue(html.contains("当前公司管理"));
+        assertTrue(html.contains("data-sidebar-message-count"));
+        assertTrue(html.contains("消息中心"));
         assertFalse(html.contains("ID <span"));
         assertFalse(html.contains("· ID"));
+    }
+
+    @Test
+    void messageCenterTemplate_shouldRenderFiltersAndMessageScript() {
+        Map<String, Object> variables = baseVariables("消息中心");
+
+        String html = render("message/index", variables, "/messages");
+
+        assertTrue(html.contains("消息中心"));
+        assertTrue(html.contains("data-message-filter=\"all\""));
+        assertTrue(html.contains("data-message-filter=\"unread\""));
+        assertTrue(html.contains("message.js"));
+        assertTrue(html.contains("全部标为已读"));
     }
 
     private Map<String, Object> baseVariables(String pageTitle) {

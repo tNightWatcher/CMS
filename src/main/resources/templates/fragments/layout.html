@@ -64,9 +64,6 @@
                             <a class="dropdown-item cms-company-menu-link" th:href="@{/companies}"
                                onclick="if(window.cmsOpenTabByUrl){cmsOpenTabByUrl('/companies','公司中心');return false;}">
                                 公司中心
-                                <span class="badge rounded-pill text-bg-warning ms-1" data-header-invite-count
-                                      th:classappend="${pendingInviteCount == null or pendingInviteCount == 0} ? 'd-none' : ''"
-                                      th:text="${pendingInviteCount} ?: 0">0</span>
                             </a>
                         </li>
                         <li>
@@ -76,15 +73,15 @@
                     </ul>
                 </div>
                 <a class="cms-icon-btn cms-invite-bell" th:if="${currentUser != null}"
-                   th:href="@{/companies}" title="公司邀请"
-                   onclick="if(window.cmsOpenTabByUrl){cmsOpenTabByUrl('/companies','公司中心');return false;}">
+                   th:href="@{/messages}" title="消息中心" aria-label="消息中心"
+                   onclick="if(window.cmsOpenTabByUrl){cmsOpenTabByUrl('/messages','消息中心');return false;}">
                     <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
                          stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
                     </svg>
-                    <span class="cms-invite-badge" data-header-invite-badge
-                          th:classappend="${pendingInviteCount == null or pendingInviteCount == 0} ? 'd-none' : ''"
-                          th:text="${pendingInviteCount} ?: 0">0</span>
+                    <span class="cms-invite-badge" data-message-unread-count
+                          th:classappend="${unreadMessageCount == null or unreadMessageCount == 0} ? 'd-none' : ''"
+                          th:text="${unreadMessageCount} ?: 0">0</span>
                 </a>
                 <a class="cms-header-user" th:if="${currentUser != null}"
                    th:href="@{/profile}" th:title="'个人信息 - ' + ${currentUser.displayName()}"

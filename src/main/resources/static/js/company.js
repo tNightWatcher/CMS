@@ -287,27 +287,15 @@
         }
     };
 
-    window.respondCompanyInvitation = async function (invitationId, accept) {
-        if (!accept && !confirm("确认拒绝该邀请？")) {
-            return;
-        }
-        try {
-            await cmsRequest("/api/companies/invitations/" + invitationId + (accept ? "/accept" : "/reject"),
-                {method: "POST"});
-            await refreshParentHeaderCompanies();
-            cmsToast(accept ? "已接受邀请并加入公司" : "已拒绝邀请", "success");
-            window.location.reload();
-        } catch (e) {
-            cmsToast(e.message, "danger");
-        }
-    };
-
     /**
-     * 刷新工作台顶部公司切换列表和邀请数量（父窗口或当前窗口均可调用）。
+     * 刷新工作台顶部公司切换列表和消息未读角标（父窗口或当前窗口均可调用）。
      */
     window.cmsRefreshCompanyHeader = async function () {
-        const companies = await cmsRequest("/api/companies");
-        const invitations = await cmsRequest("/api/companies/invitations/mine");
+        const results = await Promise.all([
+            cmsRequest("/api/companies"),
+            cmsRequest("/api/messages/unread-count")
+        ]);
+        const companies = results[0];
         document.querySelectorAll("[data-company-option]").forEach(function (el) {
             el.remove();
         });
@@ -339,8 +327,8 @@
         document.querySelectorAll("[data-current-company-name]").forEach(function (el) {
             el.textContent = current ? current.name : "未加入公司";
         });
-        const count = invitations.length;
-        document.querySelectorAll("[data-header-invite-count], [data-header-invite-badge]").forEach(function (el) {
+        const count = Number(results[1]) || 0;
+        document.querySelectorAll("[data-message-unread-count], [data-sidebar-message-count]").forEach(function (el) {
             el.textContent = String(count);
             el.classList.toggle("d-none", count === 0);
         });
