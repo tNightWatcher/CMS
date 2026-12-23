@@ -80,6 +80,8 @@ public class AuthApiController {
         vo.setId(current.id());
         vo.setUsername(current.username());
         vo.setNickname(current.nickname());
+        vo.setPhone(current.phone());
+        vo.setAvatarUrl(current.avatarUrl());
         return Result.ok(vo);
     }
 

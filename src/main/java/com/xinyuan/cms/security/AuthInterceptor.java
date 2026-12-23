@@ -35,7 +35,8 @@ public class AuthInterceptor implements HandlerInterceptor {
         String token = resolveToken(request);
         UserVO user = authService.currentUser(token);
         if (user != null) {
-            AuthContext.set(new AuthContext.CurrentUser(user.getId(), user.getUsername(), user.getNickname(), token));
+            AuthContext.set(new AuthContext.CurrentUser(user.getId(), user.getUsername(), user.getNickname(),
+                    user.getPhone(), user.getAvatarUrl(), token));
             return true;
         }
 

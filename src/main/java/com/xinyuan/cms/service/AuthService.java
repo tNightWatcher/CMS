@@ -30,6 +30,10 @@ public class AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
+    public static final String AVATAR_TYPE_DEFAULT = "default";
+    public static final String AVATAR_TYPE_UPLOAD = "upload";
+    public static final int DEFAULT_AVATAR_COUNT = 100;
+
     /** 会话令牌有效期（毫秒），默认 12 小时；可通过 app.auth.token-ttl-millis 配置 */
     private final long tokenTtlMillis;
 
@@ -65,12 +69,20 @@ public class AuthService {
             log.warn("注册失败：账号已存在, username={}", username);
             throw new BusinessException(ErrorCode.USERNAME_DUPLICATE, "账号已存在");
         }
+        if (userMapper.selectByPhone(username) != null) {
+            log.warn("注册失败：账号与已有手机号冲突, username={}", username);
+            throw new BusinessException(ErrorCode.USERNAME_DUPLICATE, "账号已存在");
+        }
 
         User user = new User();
         user.setUsername(username);
         user.setPasswordHash(passwordEncoder.encode(password));
         String nickname = dto.getNickname() == null ? null : dto.getNickname().trim();
         user.setNickname(nickname == null || nickname.isEmpty() ? null : nickname);
+        user.setPhone(null);
+        user.setAvatarType(AVATAR_TYPE_DEFAULT);
+        user.setAvatarKey(randomDefaultAvatarKey());
+        user.setAvatarStorageType(null);
         user.setStatus(1);
         userMapper.insert(user);
         log.info("用户注册成功, userId={}, username={}", user.getId(), username);
@@ -78,7 +90,7 @@ public class AuthService {
     }
 
     /**
-     * 登录：校验账号密码，成功后生成会话令牌。
+     * 登录：校验密码，账号可以是用户名或手机号；成功后生成会话令牌。
      *
      * @return 登录结果（令牌 + 用户信息）
      */
@@ -91,20 +103,24 @@ public class AuthService {
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "账号或密码错误");
         }
         User user = userMapper.selectByUsername(username);
+        if (user == null) {
+            user = userMapper.selectByPhone(username);
+        }
         if (user == null || !passwordEncoder.matches(password, user.getPasswordHash())) {
-            log.warn("登录失败：账号不存在或密码错误, username={}", username);
+            log.warn("登录失败：账号或密码错误");
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "账号或密码错误");
         }
         if (user.getStatus() != null && user.getStatus() == 0) {
-            log.warn("登录失败：账号已被禁用, username={}", username);
+            log.warn("登录失败：账号已被禁用, userId={}", user.getId());
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "账号已被禁用");
         }
+        ensureDefaultAvatar(user);
         userMapper.updateLastLoginTime(user.getId());
         user.setLastLoginTime(LocalDateTime.now());
 
         String token = generateToken();
         sessions.put(token, new Session(user.getId(), System.currentTimeMillis() + tokenTtlMillis));
-        log.info("用户登录成功, userId={}, username={}", user.getId(), username);
+        log.info("用户登录成功, userId={}, username={}", user.getId(), user.getUsername());
         return new LoginResult(token, toVO(user));
     }
 
@@ -128,6 +144,7 @@ public class AuthService {
             sessions.remove(token);
             return null;
         }
+        ensureDefaultAvatar(user);
         return toVO(user);
     }
 
@@ -141,12 +158,56 @@ public class AuthService {
         log.info("用户退出登录");
     }
 
+    /**
+     * 修改密码后失效该用户的其它会话，保留当前会话。
+     */
+    public void logoutOtherSessions(Long userId, String keepToken) {
+        if (userId == null) {
+            return;
+        }
+        sessions.entrySet().removeIf(entry ->
+                userId.equals(entry.getValue().userId) && !entry.getKey().equals(keepToken));
+    }
+
+    /**
+     * 老用户没有头像信息时随机分配一个内置默认头像。
+     */
+    public void ensureDefaultAvatar(User user) {
+        if (user == null) {
+            return;
+        }
+        boolean uploaded = AVATAR_TYPE_UPLOAD.equals(user.getAvatarType())
+                && user.getAvatarKey() != null && !user.getAvatarKey().isBlank();
+        if (uploaded) {
+            return;
+        }
+        boolean validDefault = AVATAR_TYPE_DEFAULT.equals(user.getAvatarType())
+                && isValidDefaultAvatarKey(user.getAvatarKey());
+        if (validDefault) {
+            return;
+        }
+        user.setAvatarType(AVATAR_TYPE_DEFAULT);
+        user.setAvatarKey(randomDefaultAvatarKey());
+        user.setAvatarStorageType(null);
+        if (user.getId() != null) {
+            userMapper.updateAvatar(user.getId(), user.getAvatarType(), user.getAvatarKey(), null);
+        }
+    }
+
     public UserVO toVO(User user) {
-        UserVO vo = new UserVO();
-        vo.setId(user.getId());
-        vo.setUsername(user.getUsername());
-        vo.setNickname(user.getNickname());
-        return vo;
+        return UserVO.from(user);
+    }
+
+    private String randomDefaultAvatarKey() {
+        return String.format("%03d", secureRandom.nextInt(DEFAULT_AVATAR_COUNT) + 1);
+    }
+
+    private boolean isValidDefaultAvatarKey(String key) {
+        if (key == null || !key.matches("\\d{3}")) {
+            return false;
+        }
+        int index = Integer.parseInt(key);
+        return index >= 1 && index <= DEFAULT_AVATAR_COUNT;
     }
 
     private String generateToken() {

@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -173,5 +174,74 @@ class AuthServiceTest {
         assertNull(authService.currentUser(null));
         assertNull(authService.currentUser(""));
         assertNull(authService.currentUser("not-a-real-token"));
+    }
+
+    @Test
+    void register_shouldAssignRandomBuiltInDefaultAvatar() {
+        RegisterDTO dto = new RegisterDTO();
+        dto.setUsername("bob");
+        dto.setPassword("secret123");
+        when(userMapper.countByUsername("bob")).thenReturn(0);
+
+        authService.register(dto);
+
+        org.mockito.ArgumentCaptor<User> captor = org.mockito.ArgumentCaptor.forClass(User.class);
+        verify(userMapper).insert(captor.capture());
+        User saved = captor.getValue();
+        assertEquals("default", saved.getAvatarType());
+        assertTrue(saved.getAvatarKey() != null && saved.getAvatarKey().matches("\\d{3}"));
+        int index = Integer.parseInt(saved.getAvatarKey());
+        org.junit.jupiter.api.Assertions.assertTrue(index >= 1 && index <= 100);
+        assertEquals(null, saved.getPhone());
+        assertEquals(null, saved.getAvatarStorageType());
+    }
+
+    @Test
+    void login_withPhoneAndPassword_shouldSucceed() {
+        User user = new User();
+        user.setId(7L);
+        user.setUsername("alice");
+        user.setPhone("13800138000");
+        user.setAvatarType("default");
+        user.setAvatarKey("007");
+        user.setPasswordHash(new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().encode("secret123"));
+        user.setStatus(1);
+        when(userMapper.selectByUsername("13800138000")).thenReturn(null);
+        when(userMapper.selectByPhone("13800138000")).thenReturn(user);
+        LoginDTO dto = new LoginDTO();
+        dto.setUsername("13800138000");
+        dto.setPassword("secret123");
+
+        AuthService.LoginResult result = authService.login(dto);
+
+        assertNotNull(result.getToken());
+        assertEquals("alice", result.getUser().getUsername());
+        assertEquals("13800138000", result.getUser().getPhone());
+        assertTrue(result.getUser().getAvatarUrl().startsWith("/api/profile/avatar?v="));
+        verify(userMapper).selectByPhone("13800138000");
+        verify(userMapper).updateLastLoginTime(7L);
+    }
+
+    @Test
+    void logoutOtherSessions_shouldKeepCurrentSession() {
+        User user = new User();
+        user.setId(7L);
+        user.setUsername("alice");
+        user.setAvatarType("default");
+        user.setAvatarKey("009");
+        user.setPasswordHash(new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().encode("secret123"));
+        user.setStatus(1);
+        when(userMapper.selectByUsername("alice")).thenReturn(user);
+        when(userMapper.selectById(7L)).thenReturn(user);
+        LoginDTO dto = new LoginDTO();
+        dto.setUsername("alice");
+        dto.setPassword("secret123");
+        String oldToken = authService.login(dto).getToken();
+        String currentToken = authService.login(dto).getToken();
+
+        authService.logoutOtherSessions(7L, currentToken);
+
+        assertNull(authService.currentUser(oldToken));
+        assertNotNull(authService.currentUser(currentToken));
     }
 }

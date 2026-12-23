@@ -8,7 +8,9 @@
 
 ## 功能特性
 
-- **账号体系**：注册 / 登录 / 退出 / 当前用户；密码 BCrypt 哈希，会话令牌走 HttpOnly Cookie（页面）或 `Authorization: Bearer`（接口）
+- **账号体系**：注册 / 登录 / 退出 / 当前用户；支持用户名或手机号 + 密码登录；密码 BCrypt 哈希，会话令牌走 HttpOnly Cookie（页面）或 `Authorization: Bearer`（接口）
+- **个人信息**：点击右上角用户昵称/头像进入个人信息页（不在左侧菜单），可修改昵称、手机号、登录密码和上传头像；用户名不可修改
+- **默认头像与限制**：新用户及未设置头像的老用户从 100 个内置默认头像中随机分配；用户不可挑选默认头像，只能上传图片覆盖（JPG/PNG/GIF/BMP/WEBP，≤ 1MB）
 - **数据隔离**：发票、合同按 `user_id` 强制过滤，非本人数据统一返回「资源不存在」
 - **发票管理**：列表多条件查询、详情（含商品明细）、手动新增 / 编辑 / 删除、批量导入 Excel（`.xls` / `.xlsx`）
 - **合同管理**：列表多条件查询、新增 / 编辑（手动填写）/ 删除、合同附件上传与预览；编辑页同步展示合同附件框与关联发票框
@@ -37,9 +39,9 @@
 7_CMS/
 ├── cms/                         # 应用工程
 │   ├── src/main/java/com/xinyuan/cms/
-│   │   ├── controller/api/      # REST 接口（/api/auth、/api/invoices、/api/contracts）
+│   │   ├── controller/api/      # REST 接口（/api/auth、/api/profile、/api/invoices、/api/contracts）
 │   │   ├── controller/page/     # 页面控制器（只调用 service + 返回视图名）
-│   │   ├── service/             # 业务逻辑（发票、导入、合同、解析、认证）
+│   │   ├── service/             # 业务逻辑（发票、导入、合同、解析、认证、个人信息）
 │   │   ├── mapper/              # MyBatis Mapper 接口
 │   │   ├── entity/ dto/ vo/ enums/ common/ security/ storage/ config/
 │   │   └── CmsApplication.java
@@ -47,8 +49,8 @@
 │   │   ├── application.properties
 │   │   ├── db/schema.sql        # 建表脚本（6 张表）
 │   │   ├── mapper/*.xml         # MyBatis XML
-│   │   ├── templates/           # Thymeleaf 页面（auth / invoice / contract / fragments）
-│   │   └── static/              # css / js / favicon
+│   │   ├── templates/           # Thymeleaf 页面（auth / profile / invoice / contract / fragments）
+│   │   └── static/              # css / js / favicon / 100 个内置默认头像
 │   ├── src/test/java/           # 接口与 Service 测试
 │   ├── pom.xml
 │   ├── mvnw / mvnw.cmd
@@ -74,6 +76,8 @@ CREATE DATABASE cms DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 ```
 
 然后使用 `cms/src/main/resources/db/schema.sql` 建表（DataGrip / MySQL 客户端中执行即可，应用不会自动建表）。
+
+已有旧版本数据库升级：先备份，再执行 `cms/src/main/resources/db/upgrade-user-profile.sql`，为 `sys_user` 增加手机号与头像字段并随机补齐默认头像。
 
 ### 3. 配置环境变量
 
@@ -184,6 +188,16 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 | POST | `/api/auth/logout` | 退出登录 |
 | GET | `/api/auth/me` | 当前登录用户 |
 
+个人信息接口（`/api/profile`，需登录）：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/profile` | 当前用户资料 |
+| PUT | `/api/profile` | 修改昵称、手机号（用户名不可改） |
+| POST | `/api/profile/avatar` | 上传头像并覆盖旧头像（≤ 1MB） |
+| GET | `/api/profile/avatar` | 当前用户头像内容 |
+| PUT | `/api/profile/password` | 校验当前密码后修改密码（其它会话失效，当前会话保留） |
+
 发票接口（`/api/invoices`，需登录）：
 
 | 方法 | 路径 | 说明 |
@@ -215,6 +229,7 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 页面路由：
 
 - 认证：`/login`、`/register`、`POST /logout`
+- 个人信息：`/profile`（点击右上角用户昵称/头像进入，不在左侧菜单）
 - 工作台：`/`（左侧菜单 + 右侧内容区首页）、`/workspace`（页签入口页，`?url=/invoices` 可直接打开指定业务页签）
 - 发票：`/invoices`（列表）、`/invoices/new`、`/invoices/{id}`、`/invoices/{id}/edit`、`/invoices/import`
 - 合同：`/contracts`（列表）、`/contracts/new`、`/contracts/{id}`、`/contracts/{id}/edit`
@@ -244,7 +259,8 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 | 40902 | 数电发票号码不可修改 |
 | 40903 | 合同已被其他发票关联 |
 | 40904 | 账号已存在 |
-| 41301 | 附件超过 3M 限制 |
+| 40905 | 手机号已被其他账号使用 |
+| 41301 | 附件超过 3M / 头像超过 1MB 限制 |
 | 41501 | 附件类型不允许 |
 | 50001 | 文件解析失败 |
 | 50002 | 存储服务异常 |
@@ -259,7 +275,7 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 | `contract` | 合同表（甲方 / 乙方 / 金额 / 签订日期 / 状态，`invoice_id` 唯一） |
 | `invoice_attachment` | 发票附件表（`invoice_id` 唯一，每张发票至多一个） |
 | `contract_attachment` | 合同附件表（`contract_id` 唯一，每份合同至多一个） |
-| `sys_user` | 系统用户表（`username` 唯一，`password_hash` 为 BCrypt） |
+| `sys_user` | 系统用户表（`username`、`phone` 唯一，`password_hash` 为 BCrypt，含随机默认头像或上传头像信息） |
 
 详细字段与索引见 `docs/设计/2026-12-17-数据库表结构设计.md`。
 

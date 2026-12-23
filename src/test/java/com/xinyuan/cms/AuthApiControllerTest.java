@@ -4,6 +4,7 @@ import com.xinyuan.cms.common.Result;
 import com.xinyuan.cms.controller.api.AuthApiController;
 import com.xinyuan.cms.dto.LoginDTO;
 import com.xinyuan.cms.dto.RegisterDTO;
+import com.xinyuan.cms.security.AuthContext;
 import com.xinyuan.cms.service.AuthService;
 import com.xinyuan.cms.vo.UserVO;
 import org.junit.jupiter.api.Test;
@@ -91,5 +92,20 @@ class AuthApiControllerTest {
         Result<UserVO> result = controller.me();
         assertEquals(0, result.getCode());
         assertNull(result.getData());
+    }
+
+    @Test
+    void me_withLogin_shouldReturnPhoneAndAvatar() {
+        AuthContext.set(new AuthContext.CurrentUser(1L, "alice", "Alice", "13800138000",
+                "/api/profile/avatar?v=test", "tok-123"));
+        try {
+            Result<UserVO> result = controller.me();
+            assertEquals(0, result.getCode());
+            assertEquals("13800138000", result.getData().getPhone());
+            assertEquals("/api/profile/avatar?v=test", result.getData().getAvatarUrl());
+            assertEquals("Alice", result.getData().getDisplayName());
+        } finally {
+            AuthContext.clear();
+        }
     }
 }

@@ -26,7 +26,11 @@ public final class AuthContext {
     /**
      * 当前登录用户（不含密码等敏感字段）。
      */
-    public record CurrentUser(Long id, String username, String nickname, String token) {
+    public record CurrentUser(Long id, String username, String nickname, String phone, String avatarUrl, String token) {
+        public CurrentUser(Long id, String username, String nickname, String token) {
+            this(id, username, nickname, null, null, token);
+        }
+
         public String displayName() {
             return nickname == null || nickname.isBlank() ? username : nickname;
         }

@@ -165,6 +165,9 @@
         if (path === "/" || path === "/home" || path.indexOf("/index") === 0) {
             return "工作台";
         }
+        if (path === "/profile") {
+            return "个人信息";
+        }
         if (path.indexOf("/invoices/import") === 0) {
             return "批量导入";
         }

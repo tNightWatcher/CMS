@@ -17,6 +17,7 @@ public enum ErrorCode {
     STORAGE_ERROR(50002, "存储服务异常"),
     INTERNAL_ERROR(50000, "系统内部错误"),
     USERNAME_DUPLICATE(40904, "账号已存在"),
+    PHONE_DUPLICATE(40905, "手机号已被其他账号使用"),
     INVALID_CREDENTIALS(40101, "账号或密码错误"),
     UNAUTHORIZED(40100, "未登录或登录已过期");
 

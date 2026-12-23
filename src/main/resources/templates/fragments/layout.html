@@ -25,14 +25,13 @@
             <span class="cms-header-sub" id="cmsHeaderSub" th:text="${pageSubtitle} ?: ''"></span>
             <span class="cms-header-spacer"></span>
             <div class="cms-header-actions">
-                <span class="cms-header-user" th:if="${currentUser != null}">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
-                         stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <circle cx="12" cy="8" r="3.5"/>
-                        <path d="M5 20c1.2-3.6 4-5.5 7-5.5s5.8 1.9 7 5.5"/>
-                    </svg>
-                    <span th:text="${currentUser.displayName()}">用户</span>
-                </span>
+                <a class="cms-header-user" th:if="${currentUser != null}"
+                   th:href="@{/profile}" th:title="'个人信息 - ' + ${currentUser.displayName()}"
+                   onclick="if(window.cmsOpenTabByUrl){cmsOpenTabByUrl('/profile','个人信息');return false;}">
+                    <img class="cms-header-avatar" data-current-user-avatar
+                         th:src="${currentUser.avatarUrl()}" alt="用户头像" width="28" height="28">
+                    <span data-current-user-name th:text="${currentUser.displayName()}">用户</span>
+                </a>
                 <form th:if="${currentUser != null}" method="post" th:action="@{/logout}" class="m-0">
                     <button type="submit" class="btn btn-sm btn-outline-secondary">退出</button>
                 </form>

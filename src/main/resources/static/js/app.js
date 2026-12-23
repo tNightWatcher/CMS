@@ -49,6 +49,22 @@
         }
     };
 
+    // 个人信息修改后同步工作台右上角的头像和显示名称
+    window.cmsRefreshHeaderUser = function (user) {
+        if (!user) {
+            return;
+        }
+        const displayName = user.displayName || user.nickname || user.username || "";
+        document.querySelectorAll("[data-current-user-name]").forEach(function (el) {
+            el.textContent = displayName;
+        });
+        if (user.avatarUrl) {
+            document.querySelectorAll("[data-current-user-avatar]").forEach(function (img) {
+                img.src = user.avatarUrl;
+            });
+        }
+    };
+
     // 返回工作台首页（关闭全部页签）
     window.cmsBackHome = function () {
         if (inWorkspace()) {

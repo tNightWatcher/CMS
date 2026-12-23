@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head}"></head>
+<body>
+<div class="cms-page">
+    <div class="cms-page-breadcrumb">
+        <a th:href="@{/}">工作台</a>
+        <span class="sep">/</span>
+        <span th:text="${pageTitle} ?: '个人信息'">个人信息</span>
+    </div>
+    <div class="page-header">
+        <h4>个人信息</h4>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-12 col-lg-4">
+            <div class="card h-100">
+                <div class="card-header fw-semibold">个人头像</div>
+                <div class="card-body d-flex flex-column align-items-center text-center">
+                    <img id="profileAvatarPreview" class="profile-avatar mb-3"
+                         th:src="${profile.avatarUrl}" alt="用户头像" width="152" height="152">
+                    <div class="small text-muted mb-3">
+                        新用户由系统随机分配默认头像，不支持挑选；上传自己的图片即可覆盖。
+                    </div>
+                    <input type="file" id="avatarFile" class="visually-hidden"
+                           accept=".jpg,.jpeg,.png,.gif,.bmp,.webp,image/jpeg,image/png,image/gif,image/bmp,image/webp">
+                    <label for="avatarFile" class="btn btn-outline-primary btn-sm" id="avatarUploadBtn">上传头像</label>
+                    <div class="form-text mt-2">支持 JPG、PNG、GIF、BMP、WEBP，大小不超过 1MB</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-8">
+            <div class="card mb-3">
+                <div class="card-header fw-semibold">基本信息</div>
+                <div class="card-body">
+                    <form id="profileForm">
+                        <div class="mb-3">
+                            <label class="form-label" for="profileUsername">用户名</label>
+                            <input type="text" class="form-control" id="profileUsername"
+                                   th:value="${profile.username}" readonly disabled>
+                            <div class="form-text">用户名用于登录，不可修改。</div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="profileNickname">昵称</label>
+                            <input type="text" class="form-control" id="profileNickname" maxlength="64"
+                                   th:value="${profile.nickname}" placeholder="留空时显示用户名" autocomplete="nickname">
+                            <div class="form-text">用于系统内显示，与登录用户名不同，不用于登录。</div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="profilePhone">手机号</label>
+                            <input type="tel" class="form-control" id="profilePhone" maxlength="11"
+                                   th:value="${profile.phone}" placeholder="请输入 11 位手机号" autocomplete="tel">
+                            <div class="form-text">设置后可使用“手机号 + 密码”登录；留空表示不启用手机号登录。</div>
+                        </div>
+                        <button type="submit" class="btn btn-primary" id="saveProfileBtn">保存基本信息</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header fw-semibold">修改密码</div>
+                <div class="card-body">
+                    <form id="passwordForm">
+                        <div class="mb-3">
+                            <label class="form-label" for="oldPassword">当前密码</label>
+                            <input type="password" class="form-control" id="oldPassword"
+                                   autocomplete="current-password" placeholder="请输入当前密码">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="newPassword">新密码</label>
+                            <input type="password" class="form-control" id="newPassword"
+                                   autocomplete="new-password" placeholder="6~64 位">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="confirmPassword">确认新密码</label>
+                            <input type="password" class="form-control" id="confirmPassword"
+                                   autocomplete="new-password" placeholder="请再次输入新密码">
+                        </div>
+                        <button type="submit" class="btn btn-outline-primary" id="changePasswordBtn">修改密码</button>
+                        <div class="form-text mt-2">修改成功后，其他已登录会话将失效，当前会话保持登录。</div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="toastContainer" class="position-fixed top-0 end-0 p-3" style="z-index:1080; max-width:360px;"></div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+<script th:src="@{/js/profile.js(v=${assetVersion})}"></script>
+</body>
+</html>

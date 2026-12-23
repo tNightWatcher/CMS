@@ -4,13 +4,18 @@
 <mapper namespace="com.xinyuan.cms.mapper.UserMapper">
 
     <sql id="columns">
-        id, username, password_hash, nickname, status, last_login_time, create_time, update_time
+        id, username, password_hash, nickname, phone, avatar_type, avatar_key, avatar_storage_type,
+        status, last_login_time, create_time, update_time
     </sql>
 
     <insert id="insert" parameterType="com.xinyuan.cms.entity.User"
             useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO sys_user (username, password_hash, nickname, status)
-        VALUES (#{username}, #{passwordHash}, #{nickname}, #{status})
+        INSERT INTO sys_user (
+            username, password_hash, nickname, phone, avatar_type, avatar_key, avatar_storage_type, status
+        )
+        VALUES (
+            #{username}, #{passwordHash}, #{nickname}, #{phone}, #{avatarType}, #{avatarKey}, #{avatarStorageType}, #{status}
+        )
     </insert>
 
     <select id="selectById" resultType="com.xinyuan.cms.entity.User">
@@ -21,12 +26,32 @@
         SELECT <include refid="columns"/> FROM sys_user WHERE username = #{username}
     </select>
 
+    <select id="selectByPhone" resultType="com.xinyuan.cms.entity.User">
+        SELECT <include refid="columns"/> FROM sys_user WHERE phone = #{phone}
+    </select>
+
     <select id="countByUsername" resultType="int">
         SELECT COUNT(1) FROM sys_user WHERE username = #{username}
     </select>
 
+    <select id="countByPhoneExcludingUser" resultType="int">
+        SELECT COUNT(1) FROM sys_user WHERE phone = #{phone} AND id != #{excludeUserId}
+    </select>
+
     <update id="updateLastLoginTime">
         UPDATE sys_user SET last_login_time = NOW() WHERE id = #{id}
+    </update>
+
+    <update id="updateProfile">
+        UPDATE sys_user SET nickname = #{nickname}, phone = #{phone} WHERE id = #{id}
+    </update>
+
+    <update id="updateAvatar">
+        UPDATE sys_user
+        SET avatar_type = #{avatarType},
+            avatar_key = #{avatarKey},
+            avatar_storage_type = #{avatarStorageType}
+        WHERE id = #{id}
     </update>
 
     <update id="updatePassword">

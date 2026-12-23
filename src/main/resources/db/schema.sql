@@ -134,10 +134,15 @@ CREATE TABLE IF NOT EXISTS `sys_user` (
     `username`        VARCHAR(64)     NOT NULL COMMENT '登录账号',
     `password_hash`   VARCHAR(100)    NOT NULL COMMENT '密码哈希（BCrypt）',
     `nickname`        VARCHAR(64)     DEFAULT NULL COMMENT '昵称/显示名',
+    `phone`           VARCHAR(20)     DEFAULT NULL COMMENT '手机号（唯一，可用于登录）',
+    `avatar_type`     VARCHAR(16)     NOT NULL DEFAULT 'default' COMMENT '头像类型：default 系统默认 / upload 用户上传',
+    `avatar_key`      VARCHAR(512)    DEFAULT NULL COMMENT '默认头像编号或上传头像的存储 Key',
+    `avatar_storage_type` VARCHAR(16) DEFAULT NULL COMMENT '上传头像的存储方式：local / oss',
     `status`          TINYINT(1)      NOT NULL DEFAULT 1 COMMENT '状态：1 正常 / 0 禁用',
     `last_login_time` DATETIME        DEFAULT NULL COMMENT '最近登录时间',
     `create_time`     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time`     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uk_user_username` (`username`)
+    UNIQUE KEY `uk_user_username` (`username`),
+    UNIQUE KEY `uk_user_phone` (`phone`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='系统用户表';

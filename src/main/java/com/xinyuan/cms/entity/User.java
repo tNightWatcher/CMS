@@ -14,6 +14,14 @@ public class User {
     private String passwordHash;
     /** 昵称/显示名 */
     private String nickname;
+    /** 手机号（唯一，可用于登录） */
+    private String phone;
+    /** 头像类型：default 系统默认 / upload 用户上传 */
+    private String avatarType;
+    /** 默认头像编号或上传头像的存储 Key */
+    private String avatarKey;
+    /** 上传头像的存储方式：local / oss */
+    private String avatarStorageType;
     /** 状态：1 正常 / 0 禁用 */
     private Integer status;
     /** 最近登录时间 */
@@ -51,6 +59,38 @@ public class User {
 
     public void setNickname(String nickname) {
         this.nickname = nickname;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
+    }
+
+    public String getAvatarType() {
+        return avatarType;
+    }
+
+    public void setAvatarType(String avatarType) {
+        this.avatarType = avatarType;
+    }
+
+    public String getAvatarKey() {
+        return avatarKey;
+    }
+
+    public void setAvatarKey(String avatarKey) {
+        this.avatarKey = avatarKey;
+    }
+
+    public String getAvatarStorageType() {
+        return avatarStorageType;
+    }
+
+    public void setAvatarStorageType(String avatarStorageType) {
+        this.avatarStorageType = avatarStorageType;
     }
 
     public Integer getStatus() {
