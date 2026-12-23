@@ -26,13 +26,31 @@ public final class AuthContext {
     /**
      * 当前登录用户（不含密码等敏感字段）。
      */
-    public record CurrentUser(Long id, String username, String nickname, String phone, String avatarUrl, String token) {
+    public record CurrentUser(Long id, String username, String nickname, String phone, String avatarUrl, String token,
+                              CompanyContext company) {
         public CurrentUser(Long id, String username, String nickname, String token) {
-            this(id, username, nickname, null, null, token);
+            this(id, username, nickname, null, null, token, null);
+        }
+
+        public CurrentUser(Long id, String username, String nickname, String phone, String avatarUrl, String token) {
+            this(id, username, nickname, phone, avatarUrl, token, null);
+        }
+
+        public CurrentUser(Long id, String username, String nickname, String token, CompanyContext company) {
+            this(id, username, nickname, null, null, token, company);
         }
 
         public String displayName() {
             return nickname == null || nickname.isBlank() ? username : nickname;
+        }
+    }
+
+    /**
+     * 当前请求的活动公司上下文。
+     */
+    public record CompanyContext(Long id, String name, String role, boolean defaultCompany) {
+        public boolean isAdmin() {
+            return "ADMIN".equals(role);
         }
     }
 }

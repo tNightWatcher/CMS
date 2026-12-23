@@ -22,16 +22,16 @@ public interface InvoiceMapper {
 
     Invoice selectById(@Param("id") Long id);
 
-    Invoice selectByInvoiceNo(@Param("invoiceNo") String invoiceNo);
+    Invoice selectByInvoiceNo(@Param("companyId") Long companyId, @Param("invoiceNo") String invoiceNo);
 
-    long countByInvoiceNo(@Param("invoiceNo") String invoiceNo);
+    long countByInvoiceNo(@Param("companyId") Long companyId, @Param("invoiceNo") String invoiceNo);
 
     long count(@Param("q") InvoiceQuery query);
 
     /**
-     * 统计某用户名下已关联合同的发票数（工作台首页使用）。
+     * 统计某公司已关联合同的发票数（工作台首页使用）。
      */
-    long countLinkedByUserId(@Param("userId") Long userId);
+    long countLinkedByCompanyId(@Param("companyId") Long companyId);
 
     List<Invoice> selectPage(@Param("q") InvoiceQuery query,
                              @Param("offset") int offset,
@@ -57,8 +57,8 @@ public interface InvoiceMapper {
         private String issuer;
         /** 关联合同筛选：NONE=未关联合同；LINKED=已关联合同 */
         private String contractStatus;
-        /** 所属用户 ID（数据隔离，必填） */
-        private Long userId;
+        /** 所属公司 ID（数据隔离，必填） */
+        private Long companyId;
 
         public String getInvoiceNo() {
             return invoiceNo;
@@ -148,12 +148,12 @@ public interface InvoiceMapper {
             this.contractStatus = contractStatus;
         }
 
-        public Long getUserId() {
-            return userId;
+        public Long getCompanyId() {
+            return companyId;
         }
 
-        public void setUserId(Long userId) {
-            this.userId = userId;
+        public void setCompanyId(Long companyId) {
+            this.companyId = companyId;
         }
     }
 }

@@ -4,7 +4,11 @@ import com.xinyuan.cms.common.BusinessException;
 import com.xinyuan.cms.common.ErrorCode;
 import com.xinyuan.cms.dto.LoginDTO;
 import com.xinyuan.cms.dto.RegisterDTO;
+import com.xinyuan.cms.entity.Company;
+import com.xinyuan.cms.entity.CompanyMember;
 import com.xinyuan.cms.entity.User;
+import com.xinyuan.cms.mapper.CompanyMapper;
+import com.xinyuan.cms.mapper.CompanyMemberMapper;
 import com.xinyuan.cms.mapper.UserMapper;
 import com.xinyuan.cms.vo.UserVO;
 import org.slf4j.Logger;
@@ -38,14 +42,20 @@ public class AuthService {
     private final long tokenTtlMillis;
 
     private final UserMapper userMapper;
+    private final CompanyMapper companyMapper;
+    private final CompanyMemberMapper companyMemberMapper;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
     private final SecureRandom secureRandom = new SecureRandom();
     /** token -> 会话信息（内存存储，单机有效；重启后需重新登录） */
     private final Map<String, Session> sessions = new ConcurrentHashMap<>();
 
     public AuthService(UserMapper userMapper,
+                       CompanyMapper companyMapper,
+                       CompanyMemberMapper companyMemberMapper,
                        @Value("${app.auth.token-ttl-millis:43200000}") long tokenTtlMillis) {
         this.userMapper = userMapper;
+        this.companyMapper = companyMapper;
+        this.companyMemberMapper = companyMemberMapper;
         this.tokenTtlMillis = tokenTtlMillis;
     }
 
@@ -85,7 +95,23 @@ public class AuthService {
         user.setAvatarStorageType(null);
         user.setStatus(1);
         userMapper.insert(user);
-        log.info("用户注册成功, userId={}, username={}", user.getId(), username);
+
+        Company company = new Company();
+        company.setName(username + "的公司");
+        company.setCreatedByUserId(user.getId());
+        company.setDefaultCompany(true);
+        company.setStatus(CompanyService.STATUS_ACTIVE);
+        companyMapper.insert(company);
+
+        CompanyMember admin = new CompanyMember();
+        admin.setCompanyId(company.getId());
+        admin.setUserId(user.getId());
+        admin.setRole(CompanyService.ROLE_ADMIN);
+        companyMemberMapper.insert(admin);
+        userMapper.updateRegistrationCompany(user.getId(), company.getId(), company.getId());
+        user.setDefaultCompanyId(company.getId());
+        user.setCurrentCompanyId(company.getId());
+        log.info("用户注册成功并创建默认公司, userId={}, companyId={}", user.getId(), company.getId());
         return toVO(user);
     }
 

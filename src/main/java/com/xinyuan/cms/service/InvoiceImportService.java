@@ -7,7 +7,7 @@ import com.xinyuan.cms.entity.Invoice;
 import com.xinyuan.cms.entity.InvoiceItem;
 import com.xinyuan.cms.mapper.InvoiceItemMapper;
 import com.xinyuan.cms.mapper.InvoiceMapper;
-import com.xinyuan.cms.security.CurrentUser;
+import com.xinyuan.cms.security.CurrentCompany;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DateUtil;
@@ -106,6 +106,7 @@ public class InvoiceImportService {
         if (sheet == null) {
             return imported;
         }
+        Long companyId = CurrentCompany.requireCompanyId();
         Map<String, Integer> header = readHeader(sheet.getRow(0));
         Set<String> seenInBatch = new HashSet<>();
         List<Invoice> pendingBatch = new ArrayList<>();
@@ -138,7 +139,7 @@ public class InvoiceImportService {
                 continue;
             }
             // 库中已存在
-            if (invoiceMapper.countByInvoiceNo(invoiceNo) > 0) {
+            if (invoiceMapper.countByInvoiceNo(companyId, invoiceNo) > 0) {
                 result.setSkipped(result.getSkipped() + 1);
                 result.getErrors().add(new ImportResultVO.ImportError(sheet.getSheetName(), r + 1, invoiceNo, "数电发票号码已存在，跳过"));
                 continue;
@@ -163,7 +164,7 @@ public class InvoiceImportService {
                 inv.setRiskLevel(getString(row, header, "发票风险等级"));
                 inv.setIssuer(getString(row, header, "开票人"));
                 inv.setRemark(getString(row, header, "备注"));
-                inv.setUserId(CurrentUser.requireUserId());
+                inv.setCompanyId(companyId);
 
                 seenInBatch.add(invoiceNo);
                 pendingBatch.add(inv);

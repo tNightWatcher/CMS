@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xinyuan.cms.mapper.CompanyMapper">
+
+    <sql id="columns">
+        id, name, created_by_user_id, default_company, status, deleted_at, create_time, update_time
+    </sql>
+
+    <insert id="insert" parameterType="com.xinyuan.cms.entity.Company"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO company (name, created_by_user_id, default_company, status)
+        VALUES (#{name}, #{createdByUserId}, #{defaultCompany}, #{status})
+    </insert>
+
+    <select id="selectById" resultType="com.xinyuan.cms.entity.Company">
+        SELECT <include refid="columns"/> FROM company WHERE id = #{id}
+    </select>
+
+    <select id="selectByIdForUpdate" resultType="com.xinyuan.cms.entity.Company">
+        SELECT <include refid="columns"/> FROM company WHERE id = #{id} FOR UPDATE
+    </select>
+
+    <sql id="companyVoColumns">
+        c.id, c.name, c.default_company, c.status, m.role, m.joined_at,
+        (SELECT COUNT(1) FROM company_member cm WHERE cm.company_id = c.id) AS member_count
+    </sql>
+
+    <select id="selectActiveCompanyForUser" resultType="com.xinyuan.cms.vo.CompanyVO">
+        SELECT <include refid="companyVoColumns"/>
+        FROM company c
+        JOIN company_member m ON m.company_id = c.id
+        WHERE c.id = #{companyId} AND c.status = 'ACTIVE' AND m.user_id = #{userId}
+    </select>
+
+    <select id="selectActiveCompaniesForUser" resultType="com.xinyuan.cms.vo.CompanyVO">
+        SELECT <include refid="companyVoColumns"/>
+        FROM company c
+        JOIN company_member m ON m.company_id = c.id
+        WHERE c.status = 'ACTIVE' AND m.user_id = #{userId}
+        ORDER BY c.default_company DESC, m.joined_at ASC, c.id ASC
+    </select>
+
+    <update id="rename">
+        UPDATE company SET name = #{name} WHERE id = #{id} AND status = 'ACTIVE'
+    </update>
+
+    <update id="logicalDelete">
+        UPDATE company
+        SET status = 'DELETED', deleted_at = #{deletedAt}
+        WHERE id = #{id} AND status = 'ACTIVE'
+    </update>
+
+</mapper>

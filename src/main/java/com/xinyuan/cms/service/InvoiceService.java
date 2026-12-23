@@ -14,7 +14,7 @@ import com.xinyuan.cms.mapper.ContractMapper;
 import com.xinyuan.cms.mapper.InvoiceAttachmentMapper;
 import com.xinyuan.cms.mapper.InvoiceItemMapper;
 import com.xinyuan.cms.mapper.InvoiceMapper;
-import com.xinyuan.cms.security.CurrentUser;
+import com.xinyuan.cms.security.CurrentCompany;
 import com.xinyuan.cms.storage.FileStorageService;
 import com.xinyuan.cms.storage.StorageRouter;
 import com.xinyuan.cms.vo.ContractCandidateVO;
@@ -70,8 +70,8 @@ public class InvoiceService {
         if (size < 1) {
             size = 20;
         }
-        // 数据隔离：强制限定当前登录用户
-        query.setUserId(CurrentUser.requireUserId());
+        // 数据隔离：强制限定当前公司
+        query.setCompanyId(CurrentCompany.requireCompanyId());
         long total = invoiceMapper.count(query);
         int offset = (page - 1) * size;
         List<Invoice> list = invoiceMapper.selectPage(query, offset, size);
@@ -79,30 +79,30 @@ public class InvoiceService {
     }
 
     /**
-     * 当前用户发票总数（工作台统计）。
+     * 当前公司发票总数（工作台统计）。
      */
-    public long countByCurrentUser() {
+    public long countByCurrentCompany() {
         InvoiceMapper.InvoiceQuery q = new InvoiceMapper.InvoiceQuery();
-        q.setUserId(CurrentUser.requireUserId());
+        q.setCompanyId(CurrentCompany.requireCompanyId());
         return invoiceMapper.count(q);
     }
 
     /**
-     * 当前用户已关联合同的发票数（工作台统计）。
+     * 当前公司已关联合同的发票数（工作台统计）。
      */
-    public long countLinkedByCurrentUser() {
-        return invoiceMapper.countLinkedByUserId(CurrentUser.requireUserId());
+    public long countLinkedByCurrentCompany() {
+        return invoiceMapper.countLinkedByCompanyId(CurrentCompany.requireCompanyId());
     }
 
     public Invoice getById(Long id) {
         Invoice invoice = invoiceMapper.selectById(id);
         if (invoice == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "发票不存在: " + id);
+            throw new BusinessException(ErrorCode.NOT_FOUND, "发票不存在");
         }
-        // 数据隔离：非本人数据视为不存在
-        Long userId = CurrentUser.userIdOrNull();
-        if (userId != null && !userId.equals(invoice.getUserId())) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "发票不存在: " + id);
+        // 数据隔离：非当前公司数据视为不存在
+        Long companyId = CurrentCompany.requireCompanyId();
+        if (!companyId.equals(invoice.getCompanyId())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "发票不存在");
         }
         return invoice;
     }
@@ -163,14 +163,15 @@ public class InvoiceService {
         if (invoiceNo == null || invoiceNo.isEmpty()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "数电发票号码不能为空");
         }
-        if (invoiceMapper.countByInvoiceNo(invoiceNo) > 0) {
+        Long companyId = CurrentCompany.requireCompanyId();
+        if (invoiceMapper.countByInvoiceNo(companyId, invoiceNo) > 0) {
             log.warn("新增发票失败：数电发票号码已存在, invoiceNo={}", invoiceNo);
             throw new BusinessException(ErrorCode.INVOICE_NO_DUPLICATE, "数电发票号码已存在: " + invoiceNo);
         }
         Invoice invoice = new Invoice();
         applyDto(invoice, dto);
         invoice.setInvoiceNo(invoiceNo);
-        invoice.setUserId(CurrentUser.requireUserId());
+        invoice.setCompanyId(companyId);
         invoiceMapper.insert(invoice);
         saveItems(invoice.getId(), invoiceNo, dto.getItems());
         log.info("新增发票成功, invoiceId={}, invoiceNo={}", invoice.getId(), invoiceNo);
@@ -305,12 +306,12 @@ public class InvoiceService {
         }
         Contract contract = contractMapper.selectById(contractId);
         if (contract == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "合同不存在: " + contractId);
+            throw new BusinessException(ErrorCode.NOT_FOUND, "合同不存在");
         }
-        // 数据隔离：仅允许关联本人的合同
-        Long userId = CurrentUser.userIdOrNull();
-        if (userId != null && !userId.equals(contract.getUserId())) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "合同不存在: " + contractId);
+        // 数据隔离：仅允许关联当前公司的合同
+        Long companyId = CurrentCompany.requireCompanyId();
+        if (!companyId.equals(contract.getCompanyId())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "合同不存在");
         }
         if (contract.getInvoiceId() != null && !contract.getInvoiceId().equals(invoiceId)) {
             log.warn("关联合同失败：合同已被其他发票关联, invoiceId={}, contractId={}", invoiceId, contractId);
@@ -351,7 +352,7 @@ public class InvoiceService {
         q.setPartyA(partyA);
         q.setContractDateStart(dateStart);
         q.setContractDateEnd(dateEnd);
-        // 候选列表仅显示当前用户的合同（contractService.page 内部会再强制设置 userId）
+        // 候选列表仅显示当前公司的合同（contractService.page 内部会强制设置 companyId）
         com.xinyuan.cms.common.PageResult<Contract> contracts = contractService.page(q, page, size);
         List<ContractCandidateVO> list = new ArrayList<>();
         for (Contract c : contracts.getList()) {

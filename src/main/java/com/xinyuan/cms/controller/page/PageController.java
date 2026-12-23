@@ -11,6 +11,7 @@ import com.xinyuan.cms.enums.ContractStatus;
 import com.xinyuan.cms.enums.MenuKey;
 import com.xinyuan.cms.mapper.ContractMapper;
 import com.xinyuan.cms.mapper.InvoiceMapper;
+import com.xinyuan.cms.service.CompanyService;
 import com.xinyuan.cms.service.ContractService;
 import com.xinyuan.cms.service.InvoiceService;
 import com.xinyuan.cms.service.MenuService;
@@ -45,15 +46,18 @@ public class PageController {
 
     private final InvoiceService invoiceService;
     private final ContractService contractService;
+    private final CompanyService companyService;
     private final MenuService menuService;
     private final UiProperties uiProperties;
 
     public PageController(InvoiceService invoiceService,
                           ContractService contractService,
+                          CompanyService companyService,
                           MenuService menuService,
                           UiProperties uiProperties) {
         this.invoiceService = invoiceService;
         this.contractService = contractService;
+        this.companyService = companyService;
         this.menuService = menuService;
         this.uiProperties = uiProperties;
     }
@@ -84,9 +88,9 @@ public class PageController {
      */
     @GetMapping("/home")
     public String home(Model model) {
-        model.addAttribute("invoiceTotal", invoiceService.countByCurrentUser());
-        model.addAttribute("contractTotal", contractService.countByCurrentUser());
-        model.addAttribute("linkedInvoiceCount", invoiceService.countLinkedByCurrentUser());
+        model.addAttribute("invoiceTotal", invoiceService.countByCurrentCompany());
+        model.addAttribute("contractTotal", contractService.countByCurrentCompany());
+        model.addAttribute("linkedInvoiceCount", invoiceService.countLinkedByCurrentCompany());
         return "home";
     }
 
@@ -444,6 +448,8 @@ public class PageController {
         model.addAttribute("pageTitle", pageTitle);
         model.addAttribute("pageSubtitle", pageSubtitle);
         model.addAttribute("pageSizeMax", uiProperties.effectivePageSizeMax());
+        model.addAttribute("myCompanies", companyService.listMyCompanies());
+        model.addAttribute("pendingInviteCount", companyService.countMyPendingInvitations());
     }
 
     /**

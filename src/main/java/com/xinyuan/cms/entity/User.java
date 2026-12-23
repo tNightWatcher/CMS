@@ -22,6 +22,10 @@ public class User {
     private String avatarKey;
     /** 上传头像的存储方式：local / oss */
     private String avatarStorageType;
+    /** 注册时创建的默认公司 ID（不可变） */
+    private Long defaultCompanyId;
+    /** 当前所在公司 ID */
+    private Long currentCompanyId;
     /** 状态：1 正常 / 0 禁用 */
     private Integer status;
     /** 最近登录时间 */
@@ -91,6 +95,22 @@ public class User {
 
     public void setAvatarStorageType(String avatarStorageType) {
         this.avatarStorageType = avatarStorageType;
+    }
+
+    public Long getDefaultCompanyId() {
+        return defaultCompanyId;
+    }
+
+    public void setDefaultCompanyId(Long defaultCompanyId) {
+        this.defaultCompanyId = defaultCompanyId;
+    }
+
+    public Long getCurrentCompanyId() {
+        return currentCompanyId;
+    }
+
+    public void setCurrentCompanyId(Long currentCompanyId) {
+        this.currentCompanyId = currentCompanyId;
     }
 
     public Integer getStatus() {

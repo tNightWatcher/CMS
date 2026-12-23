@@ -3,6 +3,7 @@ package com.xinyuan.cms.security;
 import com.xinyuan.cms.common.BusinessException;
 import com.xinyuan.cms.common.ErrorCode;
 import com.xinyuan.cms.service.AuthService;
+import com.xinyuan.cms.service.CompanyService;
 import com.xinyuan.cms.vo.UserVO;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,9 +26,11 @@ public class AuthInterceptor implements HandlerInterceptor {
     public static final String TOKEN_HEADER = "Authorization";
 
     private final AuthService authService;
+    private final CompanyService companyService;
 
-    public AuthInterceptor(AuthService authService) {
+    public AuthInterceptor(AuthService authService, CompanyService companyService) {
         this.authService = authService;
+        this.companyService = companyService;
     }
 
     @Override
@@ -35,8 +38,9 @@ public class AuthInterceptor implements HandlerInterceptor {
         String token = resolveToken(request);
         UserVO user = authService.currentUser(token);
         if (user != null) {
+            AuthContext.CompanyContext company = companyService.resolveContext(user.getId());
             AuthContext.set(new AuthContext.CurrentUser(user.getId(), user.getUsername(), user.getNickname(),
-                    user.getPhone(), user.getAvatarUrl(), token));
+                    user.getPhone(), user.getAvatarUrl(), token, company));
             return true;
         }
 

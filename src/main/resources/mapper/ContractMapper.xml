@@ -4,15 +4,15 @@
 <mapper namespace="com.xinyuan.cms.mapper.ContractMapper">
 
     <sql id="columns">
-        id, party_a, party_b, total_amount, contract_date, status, invoice_id, user_id, create_time, update_time
+        id, party_a, party_b, total_amount, contract_date, status, invoice_id, company_id, create_time, update_time
     </sql>
 
     <insert id="insert" parameterType="com.xinyuan.cms.entity.Contract"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO contract (
-            party_a, party_b, total_amount, contract_date, status, invoice_id, user_id
+            party_a, party_b, total_amount, contract_date, status, invoice_id, company_id
         ) VALUES (
-            #{partyA}, #{partyB}, #{totalAmount}, #{contractDate}, #{status}, #{invoiceId}, #{userId}
+            #{partyA}, #{partyB}, #{totalAmount}, #{contractDate}, #{status}, #{invoiceId}, #{companyId}
         )
     </insert>
 
@@ -40,7 +40,7 @@
 
     <sql id="queryWhere">
         <where>
-            AND user_id = #{q.userId}
+            AND company_id = #{q.companyId}
             <if test="q.partyA != null and q.partyA != ''">
                 AND party_a LIKE CONCAT('%', #{q.partyA}, '%')
             </if>

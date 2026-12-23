@@ -61,7 +61,8 @@ class ContractServiceTest {
     void setUp() {
         localStorage = mock(FileStorageService.class);
         org.mockito.Mockito.lenient().when(localStorage.type()).thenReturn("local");
-        AuthContext.set(new AuthContext.CurrentUser(100L, "alice", "Alice", "tok"));
+        AuthContext.set(new AuthContext.CurrentUser(100L, "alice", "Alice", "tok",
+                new AuthContext.CompanyContext(10L, "测试公司", "MEMBER", false)));
     }
 
     @AfterEach
@@ -80,7 +81,7 @@ class ContractServiceTest {
         Contract saved = contractService.create(dto);
 
         assertEquals("INITIAL", saved.getStatus());
-        assertEquals(100L, saved.getUserId());
+        assertEquals(10L, saved.getCompanyId());
         verify(contractMapper).insert(any(Contract.class));
     }
 
@@ -101,7 +102,7 @@ class ContractServiceTest {
         Contract contract = new Contract();
         contract.setId(3L);
         contract.setInvoiceId(7L);
-        contract.setUserId(100L);
+        contract.setCompanyId(10L);
         when(contractMapper.selectById(3L)).thenReturn(contract);
 
         Invoice invoice = new Invoice();
@@ -129,7 +130,7 @@ class ContractServiceTest {
     void delete_shouldReturnNullWhenNoInvoiceLinked() {
         Contract contract = new Contract();
         contract.setId(3L);
-        contract.setUserId(100L);
+        contract.setCompanyId(10L);
         when(contractMapper.selectById(3L)).thenReturn(contract);
         when(attachmentMapper.selectAllByContractId(3L)).thenReturn(java.util.List.of());
 
@@ -143,7 +144,7 @@ class ContractServiceTest {
     void uploadAttachment_shouldInsertWhenNoExistingAttachment() {
         Contract contract = new Contract();
         contract.setId(3L);
-        contract.setUserId(100L);
+        contract.setCompanyId(10L);
         contract.setStatus("INITIAL");
         when(contractMapper.selectById(3L)).thenReturn(contract);
         when(storageRouter.active()).thenReturn(localStorage);
@@ -164,7 +165,7 @@ class ContractServiceTest {
     void uploadAttachment_shouldOverwriteExistingRecordAndDeleteOldFile() throws Exception {
         Contract contract = new Contract();
         contract.setId(3L);
-        contract.setUserId(100L);
+        contract.setCompanyId(10L);
         contract.setStatus("ONE_SEALED");
         when(contractMapper.selectById(3L)).thenReturn(contract);
         when(storageRouter.active()).thenReturn(localStorage);
@@ -195,7 +196,7 @@ class ContractServiceTest {
     void uploadAttachment_shouldKeepOnlyOneAttachmentWhenLegacyDataHasMultiple() {
         Contract contract = new Contract();
         contract.setId(3L);
-        contract.setUserId(100L);
+        contract.setCompanyId(10L);
         contract.setStatus("BOTH_SEALED");
         when(contractMapper.selectById(3L)).thenReturn(contract);
         when(storageRouter.active()).thenReturn(localStorage);
@@ -230,7 +231,7 @@ class ContractServiceTest {
         existing.setStatus("BOTH_SEALED");
         existing.setPartyA("甲方");
         existing.setPartyB("乙方");
-        existing.setUserId(100L);
+        existing.setCompanyId(10L);
         when(contractMapper.selectById(3L)).thenReturn(existing);
 
         ContractDTO dto = new ContractDTO();
@@ -246,7 +247,7 @@ class ContractServiceTest {
     void getById_shouldHideOtherUsersContract() {
         Contract other = new Contract();
         other.setId(3L);
-        other.setUserId(999L);
+        other.setCompanyId(20L);
         when(contractMapper.selectById(3L)).thenReturn(other);
 
         BusinessException ex = assertThrows(BusinessException.class, () -> contractService.getById(3L));
@@ -262,15 +263,15 @@ class ContractServiceTest {
 
         contractService.page(query, 1, 20);
 
-        assertEquals(100L, query.getUserId());
-        verify(contractMapper).count(argThat(q -> Long.valueOf(100L).equals(q.getUserId())));
+        assertEquals(10L, query.getCompanyId());
+        verify(contractMapper).count(argThat(q -> Long.valueOf(10L).equals(q.getCompanyId())));
     }
 
     @Test
     void getAttachment_shouldRejectOtherUsersContract() {
         Contract other = new Contract();
         other.setId(3L);
-        other.setUserId(999L);
+        other.setCompanyId(20L);
         when(contractMapper.selectById(3L)).thenReturn(other);
 
         BusinessException ex = assertThrows(BusinessException.class,

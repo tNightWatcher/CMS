@@ -7,7 +7,7 @@
         id, invoice_no, invoice_code, invoice_number, seller_tax_no, seller_name,
         buyer_tax_no, buyer_name, invoice_date, amount, tax_amount, total_amount,
         invoice_source, invoice_type, invoice_status, is_positive, risk_level,
-        issuer, remark, contract_id, user_id, create_time, update_time
+        issuer, remark, contract_id, company_id, create_time, update_time
     </sql>
 
     <insert id="insert" parameterType="com.xinyuan.cms.entity.Invoice"
@@ -16,12 +16,12 @@
             invoice_no, invoice_code, invoice_number, seller_tax_no, seller_name,
             buyer_tax_no, buyer_name, invoice_date, amount, tax_amount, total_amount,
             invoice_source, invoice_type, invoice_status, is_positive, risk_level,
-            issuer, remark, contract_id, user_id
+            issuer, remark, contract_id, company_id
         ) VALUES (
             #{invoiceNo}, #{invoiceCode}, #{invoiceNumber}, #{sellerTaxNo}, #{sellerName},
             #{buyerTaxNo}, #{buyerName}, #{invoiceDate}, #{amount}, #{taxAmount}, #{totalAmount},
             #{invoiceSource}, #{invoiceType}, #{invoiceStatus}, #{isPositive}, #{riskLevel},
-            #{issuer}, #{remark}, #{contractId}, #{userId}
+            #{issuer}, #{remark}, #{contractId}, #{companyId}
         )
     </insert>
 
@@ -57,16 +57,16 @@
     </select>
 
     <select id="selectByInvoiceNo" resultType="com.xinyuan.cms.entity.Invoice">
-        SELECT <include refid="columns"/> FROM invoice WHERE invoice_no = #{invoiceNo}
+        SELECT <include refid="columns"/> FROM invoice WHERE company_id = #{companyId} AND invoice_no = #{invoiceNo}
     </select>
 
     <select id="countByInvoiceNo" resultType="long">
-        SELECT COUNT(1) FROM invoice WHERE invoice_no = #{invoiceNo}
+        SELECT COUNT(1) FROM invoice WHERE company_id = #{companyId} AND invoice_no = #{invoiceNo}
     </select>
 
     <sql id="queryWhere">
         <where>
-            AND user_id = #{q.userId}
+            AND company_id = #{q.companyId}
             <if test="q.invoiceNo != null and q.invoiceNo != ''">
                 AND invoice_no LIKE CONCAT('%', #{q.invoiceNo}, '%')
             </if>
@@ -116,9 +116,9 @@
         <include refid="queryWhere"/>
     </select>
 
-    <select id="countLinkedByUserId" resultType="long">
+    <select id="countLinkedByCompanyId" resultType="long">
         SELECT COUNT(1) FROM invoice
-        WHERE user_id = #{userId} AND contract_id IS NOT NULL
+        WHERE company_id = #{companyId} AND contract_id IS NOT NULL
     </select>
 
     <select id="selectPage" resultType="com.xinyuan.cms.entity.Invoice">

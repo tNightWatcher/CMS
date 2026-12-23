@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xinyuan.cms.mapper.CompanyInvitationMapper">
+
+    <sql id="columns">
+        id, company_id, invitee_user_id, inviter_user_id, status, expires_at,
+        respond_time, create_time, update_time
+    </sql>
+
+    <insert id="insert" parameterType="com.xinyuan.cms.entity.CompanyInvitation"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO company_invitation (
+            company_id, invitee_user_id, inviter_user_id, status, expires_at
+        ) VALUES (
+            #{companyId}, #{inviteeUserId}, #{inviterUserId}, #{status}, #{expiresAt}
+        )
+    </insert>
+
+    <select id="selectById" resultType="com.xinyuan.cms.entity.CompanyInvitation">
+        SELECT <include refid="columns"/> FROM company_invitation WHERE id = #{id}
+    </select>
+
+    <select id="selectPending" resultType="com.xinyuan.cms.entity.CompanyInvitation">
+        SELECT <include refid="columns"/> FROM company_invitation
+        WHERE company_id = #{companyId} AND invitee_user_id = #{inviteeUserId}
+          AND status = 'PENDING' AND expires_at &gt; NOW()
+        ORDER BY id DESC LIMIT 1
+    </select>
+
+    <sql id="voSelect">
+        SELECT i.id, i.company_id, c.name AS company_name,
+               i.invitee_user_id, invitee.username AS invitee_username,
+               COALESCE(NULLIF(invitee.nickname, ''), invitee.username) AS invitee_display_name,
+               i.inviter_user_id, inviter.username AS inviter_username,
+               COALESCE(NULLIF(inviter.nickname, ''), inviter.username) AS inviter_display_name,
+               i.status, i.expires_at, i.respond_time, i.create_time
+        FROM company_invitation i
+        JOIN company c ON c.id = i.company_id
+        JOIN sys_user invitee ON invitee.id = i.invitee_user_id
+        JOIN sys_user inviter ON inviter.id = i.inviter_user_id
+    </sql>
+
+    <select id="selectVoById" resultType="com.xinyuan.cms.vo.CompanyInvitationVO">
+        <include refid="voSelect"/>
+        WHERE i.id = #{id}
+    </select>
+
+    <select id="selectPendingByInvitee" resultType="com.xinyuan.cms.vo.CompanyInvitationVO">
+        <include refid="voSelect"/>
+        WHERE i.invitee_user_id = #{inviteeUserId} AND i.status = 'PENDING'
+          AND c.status = 'ACTIVE' AND i.expires_at &gt; NOW()
+        ORDER BY i.create_time DESC, i.id DESC
+    </select>
+
+    <select id="selectPendingByCompany" resultType="com.xinyuan.cms.vo.CompanyInvitationVO">
+        <include refid="voSelect"/>
+        WHERE i.company_id = #{companyId} AND i.status = 'PENDING' AND i.expires_at &gt; NOW()
+        ORDER BY i.create_time DESC, i.id DESC
+    </select>
+
+    <update id="updateStatus">
+        UPDATE company_invitation
+        SET status = #{toStatus}, respond_time = #{respondTime}
+        WHERE id = #{id} AND status = #{fromStatus}
+    </update>
+
+    <update id="markExpired">
+        UPDATE company_invitation
+        SET status = 'EXPIRED'
+        WHERE status = 'PENDING' AND expires_at &lt;= NOW()
+    </update>
+
+    <update id="cancelPendingByCompany">
+        UPDATE company_invitation
+        SET status = 'CANCELED'
+        WHERE company_id = #{companyId} AND status = 'PENDING'
+    </update>
+
+</mapper>

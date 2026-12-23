@@ -1,6 +1,6 @@
 # CMS 合同管理平台
 
-一个面向中小团队的合同 / 发票管理工具：管理合同、关联发票、维护合同附件、批量导入发票 Excel，并支持登录注册与多用户数据隔离。
+一个面向中小团队的合同 / 发票管理工具：管理合同、关联发票、维护合同附件、批量导入发票 Excel，并支持登录注册、公司协作与公司内数据权限。
 
 - 后端：Java 25 + Spring Boot 4.2 + MyBatis 4.0 + MySQL 8.4 LTS
 - 前端：Thymeleaf 服务端渲染 + Bootstrap 5（无前端构建链，PC / 移动端浏览器自适应）
@@ -11,7 +11,13 @@
 - **账号体系**：注册 / 登录 / 退出 / 当前用户；支持用户名或手机号 + 密码登录；密码 BCrypt 哈希，会话令牌走 HttpOnly Cookie（页面）或 `Authorization: Bearer`（接口）
 - **个人信息**：点击右上角用户昵称/头像进入个人信息页（不在左侧菜单），可修改昵称、手机号、登录密码和上传头像；用户名不可修改
 - **默认头像与限制**：新用户及未设置头像的老用户从 100 个内置默认头像中随机分配；用户不可挑选默认头像，只能上传图片覆盖（JPG/PNG/GIF/BMP/WEBP，≤ 1MB）
-- **数据隔离**：发票、合同按 `user_id` 强制过滤，非本人数据统一返回「资源不存在」
+- **数据隔离**：发票、合同按 `company_id` 强制过滤，只能访问当前公司的业务数据；非当前公司数据统一视为不存在
+- **公司与权限**：每个用户注册时自动创建默认公司“用户名+的公司”并成为唯一管理员；默认公司不可删除、管理员不可转让；普通公司可由管理员转让给本公司普通成员
+- **成员与邀请**：管理员按用户名或手机号邀请已注册用户，对方接受后成为普通成员；管理员可移除普通成员，普通成员可主动退出
+- **角色权限**：公司内只有管理员和普通成员；两种角色都可以查看并新增、编辑、删除本公司全部业务数据；仅管理员可编辑/删除公司（默认公司不可删除）、邀请/移除成员、转让管理员
+- **公司切换与逻辑删除**：用户可在顶部切换自己所属的有效公司；普通公司仅逻辑删除，业务数据保留但不可访问；发票号码按公司内唯一，禁止跨公司关联发票与合同
+- **公司管理菜单**：左侧菜单新增“公司管理”分组，子菜单包含“公司中心”和“当前公司管理”
+- **页面不展示内部 ID**：发票、合同、候选合同、公司中心及公司切换器不显示数据库主键；仅使用发票号码、名称、日期等可读信息
 - **发票管理**：列表多条件查询、详情（含商品明细）、手动新增 / 编辑 / 删除、批量导入 Excel（`.xls` / `.xlsx`）
 - **合同管理**：列表多条件查询、新增 / 编辑（手动填写）/ 删除、合同附件上传与预览；编辑页同步展示合同附件框与关联发票框
 - **合同状态与附件**：`INITIAL`（未签订）/ `ONE_SEALED`（单方签订）/ `BOTH_SEALED`（双方签订）；每份合同至多一个附件，重复上传覆盖（≤ 3M，支持 doc/docx/pdf 及常见图片）
@@ -39,17 +45,18 @@
 7_CMS/
 ├── cms/                         # 应用工程
 │   ├── src/main/java/com/xinyuan/cms/
-│   │   ├── controller/api/      # REST 接口（/api/auth、/api/profile、/api/invoices、/api/contracts）
+│   │   ├── controller/api/      # REST 接口（/api/auth、/api/profile、/api/companies、/api/invoices、/api/contracts）
 │   │   ├── controller/page/     # 页面控制器（只调用 service + 返回视图名）
-│   │   ├── service/             # 业务逻辑（发票、导入、合同、解析、认证、个人信息）
+│   │   ├── service/             # 业务逻辑（发票、导入、合同、认证、个人信息、公司成员与邀请）
 │   │   ├── mapper/              # MyBatis Mapper 接口
 │   │   ├── entity/ dto/ vo/ enums/ common/ security/ storage/ config/
 │   │   └── CmsApplication.java
 │   ├── src/main/resources/
 │   │   ├── application.properties
-│   │   ├── db/schema.sql        # 建表脚本（6 张表）
+│   │   ├── db/schema.sql        # 建表脚本（9 张表）
+│   │   ├── db/upgrade-user-profile.sql / upgrade-company-collaboration.sql  # 已有库升级脚本
 │   │   ├── mapper/*.xml         # MyBatis XML
-│   │   ├── templates/           # Thymeleaf 页面（auth / profile / invoice / contract / fragments）
+│   │   ├── templates/           # Thymeleaf 页面（auth / profile / company / invoice / contract / fragments）
 │   │   └── static/              # css / js / favicon / 100 个内置默认头像
 │   ├── src/test/java/           # 接口与 Service 测试
 │   ├── pom.xml
@@ -77,7 +84,10 @@ CREATE DATABASE cms DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 
 然后使用 `cms/src/main/resources/db/schema.sql` 建表（DataGrip / MySQL 客户端中执行即可，应用不会自动建表）。
 
-已有旧版本数据库升级：先备份，再执行 `cms/src/main/resources/db/upgrade-user-profile.sql`，为 `sys_user` 增加手机号与头像字段并随机补齐默认头像。
+已有旧版本数据库升级：先备份，按顺序执行：
+
+1. `cms/src/main/resources/db/upgrade-user-profile.sql`：增加手机号、头像字段与随机默认头像；
+2. `cms/src/main/resources/db/upgrade-company-collaboration.sql`：创建公司/成员/邀请表，为每个旧用户创建默认公司，并把原 `user_id` 下的发票、合同迁移到默认公司。
 
 ### 3. 配置环境变量
 
@@ -226,10 +236,30 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 | DELETE | `/api/contracts/{id}/attachment` | 删除附件 |
 | GET | `/api/contracts/statuses` | 合同状态枚举 |
 
+公司与权限接口（`/api/companies`，需登录）：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/companies` | 我所属的有效公司列表 |
+| POST | `/api/companies` | 创建公司并成为管理员（自动切换） |
+| PUT | `/api/companies/current` | 切换当前公司 |
+| GET/PUT/DELETE | `/api/companies/{id}` | 查看/改名/逻辑删除公司；删除仅普通公司的管理员可操作 |
+| GET | `/api/companies/{id}/members` | 公司成员列表 |
+| DELETE | `/api/companies/{id}/members/{userId}` | 管理员移除普通成员 |
+| DELETE | `/api/companies/{id}/membership` | 普通成员主动退出公司 |
+| PUT | `/api/companies/{id}/admin` | 转让管理员（仅普通公司管理员可操作） |
+| POST | `/api/companies/{id}/invitations` | 管理员按用户名或手机号邀请成员 |
+| GET | `/api/companies/{id}/invitations` | 管理员查看待处理邀请 |
+| DELETE | `/api/companies/{id}/invitations/{invitationId}` | 管理员取消邀请 |
+| GET | `/api/companies/invitations/mine` | 我收到的待处理邀请 |
+| POST | `/api/companies/invitations/{invitationId}/accept` | 接受邀请 |
+| POST | `/api/companies/invitations/{invitationId}/reject` | 拒绝邀请 |
+
 页面路由：
 
 - 认证：`/login`、`/register`、`POST /logout`
 - 个人信息：`/profile`（点击右上角用户昵称/头像进入，不在左侧菜单）
+- 公司：`/companies`（公司中心、收到的邀请、创建公司）、`/companies/{id}`（成员与公司管理）
 - 工作台：`/`（左侧菜单 + 右侧内容区首页）、`/workspace`（页签入口页，`?url=/invoices` 可直接打开指定业务页签）
 - 发票：`/invoices`（列表）、`/invoices/new`、`/invoices/{id}`、`/invoices/{id}/edit`、`/invoices/import`
 - 合同：`/contracts`（列表）、`/contracts/new`、`/contracts/{id}`、`/contracts/{id}/edit`
@@ -254,12 +284,13 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 | 40001 | 参数校验失败 |
 | 40100 | 未登录或登录已过期 |
 | 40101 | 账号或密码错误 |
-| 40401 | 资源不存在（含非本人数据） |
+| 40401 | 资源不存在（含非当前公司数据） |
 | 40901 | 数电发票号码已存在 |
 | 40902 | 数电发票号码不可修改 |
 | 40903 | 合同已被其他发票关联 |
 | 40904 | 账号已存在 |
 | 40905 | 手机号已被其他账号使用 |
+| 40301 | 无权限执行该操作（如普通成员管理公司） |
 | 41301 | 附件超过 3M / 头像超过 1MB 限制 |
 | 41501 | 附件类型不允许 |
 | 50001 | 文件解析失败 |
@@ -270,12 +301,15 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 
 | 表名 | 说明 |
 | --- | --- |
-| `invoice` | 发票主表（一行一张发票，`invoice_no` 唯一，`contract_id` 唯一） |
+| `invoice` | 发票主表（一行一张发票，`company_id + invoice_no` 唯一，`contract_id` 唯一） |
 | `invoice_item` | 发票商品明细子表（一行一个商品） |
-| `contract` | 合同表（甲方 / 乙方 / 金额 / 签订日期 / 状态，`invoice_id` 唯一） |
+| `contract` | 合同表（`company_id` 归属公司，`invoice_id` 唯一） |
 | `invoice_attachment` | 发票附件表（`invoice_id` 唯一，每张发票至多一个） |
 | `contract_attachment` | 合同附件表（`contract_id` 唯一，每份合同至多一个） |
 | `sys_user` | 系统用户表（`username`、`phone` 唯一，`password_hash` 为 BCrypt，含随机默认头像或上传头像信息） |
+| `company` | 公司表，名称不唯一；`default_company=1` 为注册默认公司，不允许删除 |
+| `company_member` | 公司成员关系（`company_id + user_id` 唯一），角色 `ADMIN` / `MEMBER`，每家公司仅一名管理员 |
+| `company_invitation` | 公司邀请，状态 `PENDING/ACCEPTED/REJECTED/CANCELED/EXPIRED`，接受后才产生成员关系 |
 
 详细字段与索引见 `docs/设计/2026-12-17-数据库表结构设计.md`。
 
@@ -296,4 +330,5 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 - 需求规格：`docs/需求/2026-12-17-合同管理平台需求规格说明书.md`
 - API 接口设计：`docs/设计/2026-12-17-API接口设计.md`
 - 数据库表结构设计：`docs/设计/2026-12-17-数据库表结构设计.md`
+- 公司协作与权限设计：`docs/设计/2026-12-23-公司协作与权限设计.md`
 - 项目约定：`cms/AGENTS.md`

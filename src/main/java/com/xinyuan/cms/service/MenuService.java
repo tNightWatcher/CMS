@@ -23,6 +23,7 @@ public class MenuService {
             "home", icon("<path d=\"M3 10.5L12 3l9 7.5\"/><path d=\"M5 9.8V20h5v-6h4v6h5V9.8\"/>"),
             "invoice", icon("<path d=\"M6 3h9l4 4v14H6z\"/><path d=\"M15 3v4h4\"/><path d=\"M9.5 12h6\"/><path d=\"M9.5 16h6\"/>"),
             "contract", icon("<path d=\"M5 3h9l5 5v13H5z\"/><path d=\"M14 3v5h5\"/><path d=\"M8.5 12.5h7\"/><path d=\"M8.5 16.5h7\"/>"),
+            "company", icon("<path d=\"M4 21V8l8-4 8 4v13\"/><path d=\"M9 21v-5h6v5\"/><path d=\"M8 10h.01M12 10h.01M16 10h.01M8 13h.01M12 13h.01M16 13h.01\"/>"),
             "upload", icon("<path d=\"M12 16V4\"/><path d=\"M7.5 8.5L12 4l4.5 4.5\"/><path d=\"M4 15v4h16v-4\"/>"),
             "money", icon("<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M12 8v8\"/><path d=\"M9.5 10.5h5\"/><path d=\"M9.5 13.5h5\"/>")
     );
@@ -50,6 +51,11 @@ public class MenuService {
         contract.add(item(MenuKey.CONTRACT_LIST, "/contracts"));
         contract.add(item(MenuKey.CONTRACT_NEW, "/contracts/new"));
         groups.add(new MenuGroupVO("合同管理", contract));
+
+        List<MenuItemVO> company = new ArrayList<>();
+        company.add(item(MenuKey.COMPANY_CENTER, "/companies"));
+        company.add(item(MenuKey.COMPANY_CURRENT, "/companies/current"));
+        groups.add(new MenuGroupVO("公司管理", company));
 
         return groups;
     }

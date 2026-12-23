@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xinyuan.cms.mapper.CompanyMemberMapper">
+
+    <sql id="columns">
+        id, company_id, user_id, `role`, joined_at
+    </sql>
+
+    <insert id="insert" parameterType="com.xinyuan.cms.entity.CompanyMember"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO company_member (company_id, user_id, `role`)
+        VALUES (#{companyId}, #{userId}, #{role})
+    </insert>
+
+    <select id="selectByCompanyAndUser" resultType="com.xinyuan.cms.entity.CompanyMember">
+        SELECT <include refid="columns"/> FROM company_member
+        WHERE company_id = #{companyId} AND user_id = #{userId}
+    </select>
+
+    <select id="selectMembersByCompanyId" resultType="com.xinyuan.cms.vo.CompanyMemberVO">
+        SELECT u.id AS user_id,
+               u.username,
+               u.nickname,
+               u.phone,
+               m.`role`,
+               m.joined_at,
+               CASE WHEN c.default_company = 1 AND c.created_by_user_id = u.id THEN 1 ELSE 0 END AS fixed_admin
+        FROM company_member m
+        JOIN sys_user u ON u.id = m.user_id
+        JOIN company c ON c.id = m.company_id
+        WHERE m.company_id = #{companyId}
+        ORDER BY CASE WHEN m.`role` = 'ADMIN' THEN 0 ELSE 1 END, m.joined_at ASC, u.id ASC
+    </select>
+
+    <update id="updateRole">
+        UPDATE company_member SET `role` = #{role} WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM company_member WHERE id = #{id}
+    </delete>
+
+    <select id="selectUserIdsByCompanyId" resultType="long">
+        SELECT user_id FROM company_member WHERE company_id = #{companyId}
+    </select>
+
+</mapper>

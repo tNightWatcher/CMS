@@ -319,8 +319,94 @@ html.theme-dark .theme-icon-sun {
 .cms-header-actions {
     display: flex;
     align-items: center;
-    gap: 0.85rem;
+    gap: 0.55rem;
     white-space: nowrap;
+}
+
+.cms-company-switcher {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #3d4856;
+    font-size: 13px;
+    padding: 0.3rem 0.5rem;
+    border-radius: 0.45rem;
+    max-width: 240px;
+}
+
+.cms-company-switcher:hover,
+.cms-company-switcher:focus {
+    background-color: #eef1f5;
+    border-color: #e1e6ed;
+    color: #1f2733;
+}
+
+.cms-company-switcher-name {
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cms-company-menu {
+    min-width: 290px;
+    padding-top: 0.35rem;
+}
+
+.cms-company-option {
+    white-space: normal;
+    padding-top: 0.45rem;
+    padding-bottom: 0.45rem;
+}
+
+.cms-company-option-main {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    align-items: center;
+}
+
+.cms-company-option-name {
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+.cms-company-check {
+    color: var(--bs-primary);
+    font-weight: 700;
+}
+
+.cms-company-option-meta {
+    display: block;
+    margin-top: 0.1rem;
+    font-size: 11.5px;
+    color: #8a919a;
+}
+
+.cms-company-option.active .cms-company-option-meta {
+    color: #5d6b7a;
+}
+
+.cms-invite-bell {
+    position: relative;
+}
+
+.cms-invite-badge {
+    position: absolute;
+    top: -2px;
+    right: -3px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #f59f00;
+    color: #fff;
+    font-size: 10px;
+    line-height: 16px;
+    text-align: center;
+    font-weight: 600;
 }
 
 .cms-header-user {
@@ -813,6 +899,41 @@ html.cms-panel-root body {
     background-color: #f3f5f8;
 }
 
+/* 公司成员列表中的文字头像 */
+.cms-member-avatar {
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    border-radius: 50%;
+    background: #e8f1ff;
+    color: #2b6cb0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+html.theme-dark .cms-company-switcher {
+    color: #c5ced9;
+}
+
+html.theme-dark .cms-company-switcher:hover,
+html.theme-dark .cms-company-switcher:focus {
+    background-color: #262d37;
+    border-color: #3a4350;
+    color: #e6ebf2;
+}
+
+html.theme-dark .cms-company-option-meta {
+    color: #8a919a;
+}
+
+html.theme-dark .cms-member-avatar {
+    background: #25364d;
+    color: #9ec5ff;
+}
+
 html.theme-dark .profile-avatar {
     border-color: #262d37;
     box-shadow: 0 0 0 1px #3a4350, 0 0.4rem 1.2rem rgba(0, 0, 0, 0.35);
@@ -1128,5 +1249,34 @@ html.theme-dark .auth-brand {
 
     .cms-header-sub {
         display: none;
+    }
+
+    .cms-header {
+        gap: 0.4rem;
+        padding: 0 0.5rem;
+    }
+
+    .cms-header-actions {
+        gap: 0.2rem;
+    }
+
+    .cms-company-switcher {
+        padding-left: 0.35rem;
+        padding-right: 0.35rem;
+    }
+
+    .cms-company-switcher-name {
+        max-width: 76px;
+    }
+
+    .cms-header-user [data-current-user-name] {
+        max-width: 64px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .cms-company-menu {
+        min-width: 260px;
     }
 }

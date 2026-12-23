@@ -10,7 +10,7 @@ import com.xinyuan.cms.enums.ContractStatus;
 import com.xinyuan.cms.mapper.ContractAttachmentMapper;
 import com.xinyuan.cms.mapper.ContractMapper;
 import com.xinyuan.cms.mapper.InvoiceMapper;
-import com.xinyuan.cms.security.CurrentUser;
+import com.xinyuan.cms.security.CurrentCompany;
 import com.xinyuan.cms.storage.FileStorageService;
 import com.xinyuan.cms.storage.StorageRouter;
 import com.xinyuan.cms.vo.ContractDetailVO;
@@ -52,8 +52,8 @@ public class ContractService {
         if (size < 1) {
             size = 20;
         }
-        // 数据隔离：强制限定当前登录用户
-        query.setUserId(CurrentUser.requireUserId());
+        // 数据隔离：强制限定当前公司
+        query.setCompanyId(CurrentCompany.requireCompanyId());
         long total = contractMapper.count(query);
         int offset = (page - 1) * size;
         List<Contract> list = contractMapper.selectPage(query, offset, size);
@@ -61,23 +61,23 @@ public class ContractService {
     }
 
     /**
-     * 当前用户合同总数（工作台统计）。
+     * 当前公司合同总数（工作台统计）。
      */
-    public long countByCurrentUser() {
+    public long countByCurrentCompany() {
         ContractMapper.ContractQuery q = new ContractMapper.ContractQuery();
-        q.setUserId(CurrentUser.requireUserId());
+        q.setCompanyId(CurrentCompany.requireCompanyId());
         return contractMapper.count(q);
     }
 
     public Contract getById(Long id) {
         Contract contract = contractMapper.selectById(id);
         if (contract == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "合同不存在: " + id);
+            throw new BusinessException(ErrorCode.NOT_FOUND, "合同不存在");
         }
-        // 数据隔离：非本人数据视为不存在
-        Long userId = CurrentUser.userIdOrNull();
-        if (userId != null && !userId.equals(contract.getUserId())) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "合同不存在: " + id);
+        // 数据隔离：非当前公司数据视为不存在
+        Long companyId = CurrentCompany.requireCompanyId();
+        if (!companyId.equals(contract.getCompanyId())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "合同不存在");
         }
         return contract;
     }
@@ -110,7 +110,7 @@ public class ContractService {
         contract.setTotalAmount(dto.getTotalAmount());
         contract.setContractDate(dto.getContractDate());
         contract.setStatus(normalizeStatus(dto.getStatus(), ContractStatus.INITIAL.name()));
-        contract.setUserId(CurrentUser.requireUserId());
+        contract.setCompanyId(CurrentCompany.requireCompanyId());
         contractMapper.insert(contract);
         log.info("新增合同成功, contractId={}, partyA={}, partyB={}, totalAmount={}",
                 contract.getId(), contract.getPartyA(), contract.getPartyB(), contract.getTotalAmount());

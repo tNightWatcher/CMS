@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head}"></head>
+<body>
+<div class="cms-page">
+    <div class="cms-page-breadcrumb">
+        <a th:href="@{/}">工作台</a>
+        <span class="sep">/</span>
+        <span th:text="${pageTitle} ?: '公司中心'">公司中心</span>
+    </div>
+    <div class="page-header">
+        <h4>公司中心</h4>
+        <button type="button" class="btn btn-primary" onclick="openCompanyCreateModal()">＋ 创建公司</button>
+    </div>
+
+    <div class="card mb-3" id="invitations" th:if="${!#lists.isEmpty(invitations)}">
+        <div class="card-header fw-semibold">
+            收到的邀请
+            <span class="badge rounded-pill text-bg-warning ms-1" th:text="${#lists.size(invitations)}">1</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                    <tr>
+                        <th>公司</th>
+                        <th>邀请人</th>
+                        <th>邀请时间</th>
+                        <th>有效期至</th>
+                        <th class="text-end">操作</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="inv : ${invitations}">
+                        <td>
+                            <div class="fw-semibold" th:text="${inv.companyName}">公司名称</div>
+                        </td>
+                        <td>
+                            <span th:text="${inv.inviterDisplayName}">邀请人</span>
+                            <div class="small text-muted" th:text="'@' + ${inv.inviterUsername}">@user</div>
+                        </td>
+                        <td th:text="${inv.createTime}">-</td>
+                        <td th:text="${inv.expiresAt}">-</td>
+                        <td class="text-end text-nowrap">
+                            <button type="button" class="btn btn-sm btn-primary"
+                                    th:onclick="respondCompanyInvitation([[${inv.id}]], true)">接受</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary"
+                                    th:onclick="respondCompanyInvitation([[${inv.id}]], false)">拒绝</button>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header fw-semibold">我的公司</div>
+        <div class="card-body p-0">
+            <div th:if="${#lists.isEmpty(companies)}" class="empty-state">
+                暂无可用公司，可以创建一个新公司。
+            </div>
+            <div th:if="${!#lists.isEmpty(companies)}" class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                    <tr>
+                        <th>公司名称</th>
+                        <th>我的角色</th>
+                        <th>成员数</th>
+                        <th>加入时间</th>
+                        <th class="text-end">操作</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="c : ${companies}" th:classappend="${c.current} ? 'table-primary' : ''">
+                        <td>
+                            <span class="fw-semibold" th:text="${c.name}">公司名称</span>
+                            <span class="badge text-bg-light border ms-1" th:if="${c.defaultCompany}">默认公司</span>
+                            <span class="badge text-bg-primary ms-1" th:if="${c.current}">当前公司</span>
+                        </td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${c.role == 'ADMIN'} ? 'text-bg-primary' : 'text-bg-secondary'"
+                                  th:text="${c.role == 'ADMIN' ? '管理员' : '普通成员'}">成员</span>
+                        </td>
+                        <td th:text="${c.memberCount}">1</td>
+                        <td th:text="${c.joinedAt}">-</td>
+                        <td class="text-end text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-primary"
+                                    th:if="${!c.current}" th:attr="data-company-id=${c.id},data-company-name=${c.name}"
+                                    onclick="enterCompanyFromButton(this)">进入</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary"
+                                    th:attr="data-company-manage-id=${c.id},data-company-manage-name=${c.name}"
+                                    onclick="openCompanyManageFromButton(this)"
+                                    th:text="${c.role == 'ADMIN' ? '管理' : '查看'}">查看</button>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="companyCenterCreateModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form data-company-create-form>
+                <div class="modal-header">
+                    <h5 class="modal-title">创建公司</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-danger d-none" data-company-form-error role="alert"></div>
+                    <label class="form-label required" for="companyCenterCreateName">公司名称</label>
+                    <input type="text" class="form-control" id="companyCenterCreateName" name="name"
+                           maxlength="128" placeholder="请输入公司名称" required>
+                    <div class="form-text">公司名称允许重复；创建后你将成为该公司的管理员，并自动切换到新公司。</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">创建并进入</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div id="toastContainer" class="position-fixed top-0 end-0 p-3" style="z-index:1080; max-width:360px;"></div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

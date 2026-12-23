@@ -70,7 +70,8 @@ class InvoiceServiceTest {
     void setUp() {
         localStorage = mock(FileStorageService.class);
         org.mockito.Mockito.lenient().when(localStorage.type()).thenReturn("local");
-        AuthContext.set(new AuthContext.CurrentUser(100L, "alice", "Alice", "tok"));
+        AuthContext.set(new AuthContext.CurrentUser(100L, "alice", "Alice", "tok",
+                new AuthContext.CompanyContext(10L, "测试公司", "MEMBER", false)));
     }
 
     @AfterEach
@@ -82,7 +83,7 @@ class InvoiceServiceTest {
     void create_shouldRejectDuplicateInvoiceNo() {
         InvoiceDTO dto = new InvoiceDTO();
         dto.setInvoiceNo("26112000004649568961");
-        when(invoiceMapper.countByInvoiceNo("26112000004649568961")).thenReturn(1L);
+        when(invoiceMapper.countByInvoiceNo(10L, "26112000004649568961")).thenReturn(1L);
 
         BusinessException ex = assertThrows(BusinessException.class, () -> invoiceService.create(dto));
         assertEquals(40901, ex.getCode());
@@ -94,12 +95,12 @@ class InvoiceServiceTest {
         InvoiceDTO dto = new InvoiceDTO();
         dto.setInvoiceNo("26112000004649568961");
         dto.setTotalAmount(new BigDecimal("531622.00"));
-        when(invoiceMapper.countByInvoiceNo("26112000004649568961")).thenReturn(0L);
+        when(invoiceMapper.countByInvoiceNo(10L, "26112000004649568961")).thenReturn(0L);
 
         Invoice saved = invoiceService.create(dto);
 
         assertEquals("26112000004649568961", saved.getInvoiceNo());
-        assertEquals(100L, saved.getUserId());
+        assertEquals(10L, saved.getCompanyId());
         verify(invoiceMapper).insert(any(Invoice.class));
     }
 
@@ -108,7 +109,7 @@ class InvoiceServiceTest {
         Invoice existing = new Invoice();
         existing.setId(1L);
         existing.setInvoiceNo("OLD-NO");
-        existing.setUserId(100L);
+        existing.setCompanyId(10L);
         when(invoiceMapper.selectById(1L)).thenReturn(existing);
 
         InvoiceDTO dto = new InvoiceDTO();
@@ -125,7 +126,7 @@ class InvoiceServiceTest {
         invoice.setId(1L);
         invoice.setInvoiceNo("NO-1");
         invoice.setContractId(9L);
-        invoice.setUserId(100L);
+        invoice.setCompanyId(10L);
         when(invoiceMapper.selectById(1L)).thenReturn(invoice);
 
         invoiceService.delete(1L);
@@ -140,13 +141,13 @@ class InvoiceServiceTest {
         Invoice invoice = new Invoice();
         invoice.setId(1L);
         invoice.setInvoiceNo("NO-1");
-        invoice.setUserId(100L);
+        invoice.setCompanyId(10L);
         when(invoiceMapper.selectById(1L)).thenReturn(invoice);
 
         Contract contract = new Contract();
         contract.setId(5L);
         contract.setInvoiceId(2L);
-        contract.setUserId(100L);
+        contract.setCompanyId(10L);
         when(contractMapper.selectById(5L)).thenReturn(contract);
 
         BusinessException ex = assertThrows(BusinessException.class, () -> invoiceService.linkContract(1L, 5L));
@@ -159,12 +160,12 @@ class InvoiceServiceTest {
         Invoice invoice = new Invoice();
         invoice.setId(1L);
         invoice.setInvoiceNo("NO-1");
-        invoice.setUserId(100L);
+        invoice.setCompanyId(10L);
         when(invoiceMapper.selectById(1L)).thenReturn(invoice);
 
         Contract contract = new Contract();
         contract.setId(5L);
-        contract.setUserId(100L);
+        contract.setCompanyId(10L);
         when(contractMapper.selectById(5L)).thenReturn(contract);
 
         invoiceService.linkContract(1L, 5L);
@@ -178,7 +179,7 @@ class InvoiceServiceTest {
         Invoice other = new Invoice();
         other.setId(1L);
         other.setInvoiceNo("NO-OTHER");
-        other.setUserId(999L);
+        other.setCompanyId(20L);
         when(invoiceMapper.selectById(1L)).thenReturn(other);
 
         BusinessException ex = assertThrows(BusinessException.class, () -> invoiceService.getById(1L));
@@ -194,20 +195,20 @@ class InvoiceServiceTest {
 
         invoiceService.page(query, 1, 20);
 
-        assertEquals(100L, query.getUserId());
-        verify(invoiceMapper).count(argThat(q -> Long.valueOf(100L).equals(q.getUserId())));
+        assertEquals(10L, query.getCompanyId());
+        verify(invoiceMapper).count(argThat(q -> Long.valueOf(10L).equals(q.getCompanyId())));
     }
 
     @Test
     void linkContract_shouldRejectOtherUsersContract() {
         Invoice invoice = new Invoice();
         invoice.setId(1L);
-        invoice.setUserId(100L);
+        invoice.setCompanyId(10L);
         when(invoiceMapper.selectById(1L)).thenReturn(invoice);
 
         Contract otherContract = new Contract();
         otherContract.setId(5L);
-        otherContract.setUserId(999L);
+        otherContract.setCompanyId(20L);
         when(contractMapper.selectById(5L)).thenReturn(otherContract);
 
         BusinessException ex = assertThrows(BusinessException.class, () -> invoiceService.linkContract(1L, 5L));
@@ -220,7 +221,7 @@ class InvoiceServiceTest {
         Invoice invoice = new Invoice();
         invoice.setId(1L);
         invoice.setInvoiceNo("NO-1");
-        invoice.setUserId(100L);
+        invoice.setCompanyId(10L);
         when(invoiceMapper.selectById(1L)).thenReturn(invoice);
         InvoiceAttachment attachment = new InvoiceAttachment();
         attachment.setStorageType("local");
@@ -239,7 +240,7 @@ class InvoiceServiceTest {
     void uploadAttachment_shouldInsertWhenNoExistingAttachment() {
         Invoice invoice = new Invoice();
         invoice.setId(1L);
-        invoice.setUserId(100L);
+        invoice.setCompanyId(10L);
         when(invoiceMapper.selectById(1L)).thenReturn(invoice);
         when(storageRouter.active()).thenReturn(localStorage);
         when(invoiceAttachmentMapper.selectByInvoiceId(1L)).thenReturn(null);
@@ -259,7 +260,7 @@ class InvoiceServiceTest {
     void uploadAttachment_shouldOverwriteExistingRecordAndDeleteOldFile() {
         Invoice invoice = new Invoice();
         invoice.setId(1L);
-        invoice.setUserId(100L);
+        invoice.setCompanyId(10L);
         when(invoiceMapper.selectById(1L)).thenReturn(invoice);
         when(storageRouter.active()).thenReturn(localStorage);
         when(localStorage.type()).thenReturn("local");
@@ -287,7 +288,7 @@ class InvoiceServiceTest {
     void uploadAttachment_shouldRejectOtherUsersInvoice() {
         Invoice other = new Invoice();
         other.setId(1L);
-        other.setUserId(999L);
+        other.setCompanyId(20L);
         when(invoiceMapper.selectById(1L)).thenReturn(other);
 
         BusinessException ex = assertThrows(BusinessException.class,
@@ -301,7 +302,7 @@ class InvoiceServiceTest {
     void getAttachment_shouldThrowWhenMissing() {
         Invoice invoice = new Invoice();
         invoice.setId(1L);
-        invoice.setUserId(100L);
+        invoice.setCompanyId(10L);
         when(invoiceMapper.selectById(1L)).thenReturn(invoice);
         when(invoiceAttachmentMapper.selectByInvoiceId(1L)).thenReturn(null);
 
@@ -313,7 +314,7 @@ class InvoiceServiceTest {
     void deleteAttachment_shouldDeleteFileAndRecord() {
         Invoice invoice = new Invoice();
         invoice.setId(1L);
-        invoice.setUserId(100L);
+        invoice.setCompanyId(10L);
         when(invoiceMapper.selectById(1L)).thenReturn(invoice);
         InvoiceAttachment attachment = new InvoiceAttachment();
         attachment.setStorageType("local");

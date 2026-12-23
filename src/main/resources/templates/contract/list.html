@@ -68,7 +68,6 @@
             <table class="table table-hover table-sm mb-0 align-middle">
                 <thead>
                 <tr>
-                    <th>ID</th>
                     <th>甲方</th>
                     <th>乙方</th>
                     <th class="text-end">合同总金额</th>
@@ -81,10 +80,9 @@
                 </thead>
                 <tbody>
                 <tr th:if="${page.list.isEmpty()}">
-                    <td colspan="9" class="empty-state">暂无合同数据</td>
+                    <td colspan="8" class="empty-state">暂无合同数据</td>
                 </tr>
                 <tr th:each="c : ${page.list}">
-                    <td th:text="${c.id}">1</td>
                     <td class="text-ellipsis"><a data-nav="open" th:href="@{/contracts/{id}(id=${c.id})}" th:text="${c.partyA}">甲方</a></td>
                     <td class="text-ellipsis" th:text="${c.partyB}">乙方</td>
                     <td class="amount" th:text="${c.totalAmount}">0.00</td>

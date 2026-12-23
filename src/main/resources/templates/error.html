@@ -8,7 +8,7 @@
         <div class="card-body text-center py-5">
             <div class="display-6 mb-3">操作未完成</div>
             <p class="text-muted mb-1" th:text="${message}">系统异常，请稍后重试</p>
-            <p class="text-muted small mb-4" th:if="${path != null}" th:text="'请求路径：' + ${path}"></p>
+            <div class="mb-4"></div>
             <a class="btn btn-primary" th:href="@{/}">返回首页</a>
         </div>
     </div>

@@ -168,6 +168,15 @@
         if (path === "/profile") {
             return "个人信息";
         }
+        if (path === "/companies") {
+            return "公司中心";
+        }
+        if (path === "/companies/current") {
+            return "当前公司管理";
+        }
+        if (/^\/companies\/\d+$/.test(path)) {
+            return "公司管理";
+        }
         if (path.indexOf("/invoices/import") === 0) {
             return "批量导入";
         }

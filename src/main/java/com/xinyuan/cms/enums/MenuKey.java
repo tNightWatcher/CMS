@@ -23,7 +23,13 @@ public enum MenuKey {
     CONTRACT_LIST("contractList", "合同管理", "contract"),
 
     /** 合同新增 */
-    CONTRACT_NEW("contractNew", "新增合同", "contract");
+    CONTRACT_NEW("contractNew", "新增合同", "contract"),
+
+    /** 公司中心 */
+    COMPANY_CENTER("companyCenter", "公司中心", "company"),
+
+    /** 当前公司管理 */
+    COMPANY_CURRENT("companyCurrent", "当前公司管理", "company");
 
     private final String key;
     private final String title;

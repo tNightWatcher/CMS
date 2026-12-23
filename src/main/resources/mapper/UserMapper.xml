@@ -5,16 +5,19 @@
 
     <sql id="columns">
         id, username, password_hash, nickname, phone, avatar_type, avatar_key, avatar_storage_type,
+        default_company_id, current_company_id,
         status, last_login_time, create_time, update_time
     </sql>
 
     <insert id="insert" parameterType="com.xinyuan.cms.entity.User"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO sys_user (
-            username, password_hash, nickname, phone, avatar_type, avatar_key, avatar_storage_type, status
+            username, password_hash, nickname, phone, avatar_type, avatar_key, avatar_storage_type,
+            default_company_id, current_company_id, status
         )
         VALUES (
-            #{username}, #{passwordHash}, #{nickname}, #{phone}, #{avatarType}, #{avatarKey}, #{avatarStorageType}, #{status}
+            #{username}, #{passwordHash}, #{nickname}, #{phone}, #{avatarType}, #{avatarKey}, #{avatarStorageType},
+            #{defaultCompanyId}, #{currentCompanyId}, #{status}
         )
     </insert>
 
@@ -56,6 +59,16 @@
 
     <update id="updatePassword">
         UPDATE sys_user SET password_hash = #{passwordHash} WHERE id = #{id}
+    </update>
+
+    <update id="updateCurrentCompany">
+        UPDATE sys_user SET current_company_id = #{companyId} WHERE id = #{id}
+    </update>
+
+    <update id="updateRegistrationCompany">
+        UPDATE sys_user
+        SET default_company_id = #{defaultCompanyId}, current_company_id = #{currentCompanyId}
+        WHERE id = #{id}
     </update>
 
 </mapper>

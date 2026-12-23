@@ -11,8 +11,12 @@
 
     <div class="page-header">
         <h4>工作台</h4>
-        <div class="text-muted small"
-             th:text="'当前用户：' + (${currentUser != null} ? ${currentUser.displayName()} : '未登录')">当前用户</div>
+        <div class="text-muted small">
+            当前公司：
+            <span class="fw-semibold"
+                  th:text="${currentUser != null and currentUser.company() != null ? currentUser.company().name() : '未加入公司'}">未加入公司</span>
+            <span class="ms-2" th:text="${currentUser != null and currentUser.company() != null and currentUser.company().isAdmin() ? '管理员' : '普通成员'}">成员</span>
+        </div>
     </div>
 
     <div class="row g-3 mb-4">
@@ -20,14 +24,14 @@
             <div class="cms-stat-card">
                 <div class="stat-label">发票总数</div>
                 <div class="stat-value" th:text="${invoiceTotal} ?: 0">0</div>
-                <div class="stat-hint">当前账号下的全部发票</div>
+                <div class="stat-hint">当前公司下的全部发票</div>
             </div>
         </div>
         <div class="col-6 col-md-3">
             <div class="cms-stat-card">
                 <div class="stat-label">合同总数</div>
                 <div class="stat-value" th:text="${contractTotal} ?: 0">0</div>
-                <div class="stat-hint">当前账号下的全部合同</div>
+                <div class="stat-hint">当前公司下的全部合同</div>
             </div>
         </div>
         <div class="col-6 col-md-3">

@@ -4,7 +4,11 @@ import com.xinyuan.cms.common.BusinessException;
 import com.xinyuan.cms.common.ErrorCode;
 import com.xinyuan.cms.dto.LoginDTO;
 import com.xinyuan.cms.dto.RegisterDTO;
+import com.xinyuan.cms.entity.Company;
+import com.xinyuan.cms.entity.CompanyMember;
 import com.xinyuan.cms.entity.User;
+import com.xinyuan.cms.mapper.CompanyMapper;
+import com.xinyuan.cms.mapper.CompanyMemberMapper;
 import com.xinyuan.cms.mapper.UserMapper;
 import com.xinyuan.cms.service.AuthService;
 import com.xinyuan.cms.vo.UserVO;
@@ -22,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -35,11 +40,31 @@ class AuthServiceTest {
     @Mock
     private UserMapper userMapper;
 
+    @Mock
+    private CompanyMapper companyMapper;
+
+    @Mock
+    private CompanyMemberMapper companyMemberMapper;
+
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
-        authService = new AuthService(userMapper, 43200000L);
+        authService = new AuthService(userMapper, companyMapper, companyMemberMapper, 43200000L);
+        org.mockito.Mockito.lenient().when(userMapper.insert(any(User.class))).thenAnswer(invocation -> {
+            User saved = invocation.getArgument(0);
+            if (saved.getId() == null) {
+                saved.setId(7L);
+            }
+            return 1;
+        });
+        org.mockito.Mockito.lenient().when(companyMapper.insert(any(Company.class))).thenAnswer(invocation -> {
+            Company saved = invocation.getArgument(0);
+            if (saved.getId() == null) {
+                saved.setId(50L);
+            }
+            return 1;
+        });
     }
 
     @Test
@@ -61,6 +86,17 @@ class AuthServiceTest {
         org.junit.jupiter.api.Assertions.assertNotEquals("secret123", captor.getValue().getPasswordHash());
         org.junit.jupiter.api.Assertions.assertTrue(captor.getValue().getPasswordHash().startsWith("$2"));
         assertEquals(1, captor.getValue().getStatus());
+        assertEquals(50L, captor.getValue().getDefaultCompanyId());
+        assertEquals(50L, captor.getValue().getCurrentCompanyId());
+
+        org.mockito.ArgumentCaptor<Company> companyCaptor = org.mockito.ArgumentCaptor.forClass(Company.class);
+        verify(companyMapper).insert(companyCaptor.capture());
+        assertEquals("alice的公司", companyCaptor.getValue().getName());
+        assertEquals(7L, companyCaptor.getValue().getCreatedByUserId());
+        assertEquals(true, companyCaptor.getValue().getDefaultCompany());
+        verify(companyMemberMapper).insert(argThat(member ->
+                50L == member.getCompanyId() && 7L == member.getUserId() && "ADMIN".equals(member.getRole())));
+        verify(userMapper).updateRegistrationCompany(7L, 50L, 50L);
     }
 
     @Test

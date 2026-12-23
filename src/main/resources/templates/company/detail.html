@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head}"></head>
+<body>
+<div class="cms-page">
+    <div class="cms-page-breadcrumb">
+        <a th:href="@{/}">工作台</a>
+        <span class="sep">/</span>
+        <a th:href="@{/companies}">公司中心</a>
+        <span class="sep">/</span>
+        <span th:text="${company.name}">公司管理</span>
+    </div>
+    <div class="page-header">
+        <div>
+            <h4 class="mb-1">
+                <span th:text="${company.name}">公司名称</span>
+                <span class="badge text-bg-light border align-middle" th:if="${company.defaultCompany}">默认公司</span>
+                <span class="badge align-middle"
+                      th:classappend="${company.role == 'ADMIN'} ? 'text-bg-primary' : 'text-bg-secondary'"
+                      th:text="${company.role == 'ADMIN' ? '管理员' : '普通成员'}">成员</span>
+            </h4>
+            <div class="small text-muted" th:if="${company.current}">
+                <span class="badge text-bg-primary">当前公司</span>
+            </div>
+        </div>
+        <button type="button" class="btn btn-outline-primary" th:if="${company.role == 'ADMIN'}"
+                data-bs-toggle="modal" data-bs-target="#renameCompanyModal">编辑名称</button>
+    </div>
+
+    <div class="alert alert-info py-2 small" th:if="${company.role != 'ADMIN'}">
+        普通成员可以查看和维护本公司全部业务数据；公司资料、成员和邀请仅管理员可管理。
+    </div>
+    <div class="alert alert-light border py-2 small" th:if="${company.role == 'ADMIN' and company.defaultCompany}">
+        注册时创建的默认公司不可删除，管理员身份不可转让。
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header d-flex align-items-center justify-content-between">
+            <span class="fw-semibold">成员（<span th:text="${#lists.size(members)}">0</span>）</span>
+            <button type="button" class="btn btn-sm btn-primary" th:if="${company.role == 'ADMIN'}"
+                    data-bs-toggle="modal" data-bs-target="#inviteMemberModal">邀请成员</button>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                    <tr>
+                        <th>成员</th>
+                        <th>手机号</th>
+                        <th>角色</th>
+                        <th>加入时间</th>
+                        <th class="text-end" th:if="${company.role == 'ADMIN'}">操作</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="member : ${members}">
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="cms-member-avatar"
+                                      th:text="${#strings.substring(member.displayName, 0, 1)}">A</span>
+                                <span>
+                                    <span class="fw-semibold" th:text="${member.displayName}">成员昵称</span>
+                                    <span class="small text-muted ms-1" th:text="'@' + ${member.username}">@user</span>
+                                </span>
+                            </div>
+                        </td>
+                        <td>
+                            <span th:if="${member.phone != null}"
+                                  th:text="${#strings.length(member.phone) == 11 ? #strings.substring(member.phone, 0, 3) + '****' + #strings.substring(member.phone, 7) : member.phone}">-</span>
+                            <span th:if="${member.phone == null}" class="text-muted">未设置</span>
+                        </td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${member.role == 'ADMIN'} ? 'text-bg-primary' : 'text-bg-secondary'"
+                                  th:text="${member.role == 'ADMIN' ? '管理员' : '普通成员'}">成员</span>
+                            <span class="badge text-bg-light border ms-1" th:if="${member.fixedAdmin}">不可转让</span>
+                        </td>
+                        <td th:text="${member.joinedAt}">-</td>
+                        <td class="text-end text-nowrap" th:if="${company.role == 'ADMIN'}">
+                            <th:block th:if="${member.role == 'MEMBER'}">
+                                <button type="button" class="btn btn-sm btn-outline-warning"
+                                        th:if="${!company.defaultCompany}"
+                                        th:attr="data-transfer-user-id=${member.userId},data-transfer-user-name=${member.displayName}"
+                                        onclick="openTransferAdminModal(this)">转让管理员</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger"
+                                        th:attr="data-company-id=${company.id},data-remove-user-id=${member.userId},data-remove-user-name=${member.displayName}"
+                                        onclick="removeCompanyMember(this)">移除</button>
+                            </th:block>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3" th:if="${company.role == 'ADMIN'}">
+        <div class="card-header fw-semibold">待处理邀请</div>
+        <div class="card-body">
+            <div th:if="${invitations == null or #lists.isEmpty(invitations)}" class="text-muted small">暂无待处理邀请</div>
+            <div th:if="${invitations != null and !#lists.isEmpty(invitations)}" class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                    <tr>
+                        <th>被邀请人</th>
+                        <th>邀请时间</th>
+                        <th>有效期至</th>
+                        <th class="text-end">操作</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="inv : ${invitations}">
+                        <td>
+                            <span th:text="${inv.inviteeDisplayName}">被邀请人</span>
+                            <span class="small text-muted" th:text="'@' + ${inv.inviteeUsername}">@user</span>
+                        </td>
+                        <td th:text="${inv.createTime}">-</td>
+                        <td th:text="${inv.expiresAt}">-</td>
+                        <td class="text-end">
+                            <button type="button" class="btn btn-sm btn-outline-secondary"
+                                    th:attr="data-company-id=${company.id},data-invitation-id=${inv.id}"
+                                    onclick="cancelCompanyInvitation(this)">取消邀请</button>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-danger mb-4" th:if="${company.role == 'ADMIN' and !company.defaultCompany}">
+        <div class="card-header text-danger fw-semibold">危险操作</div>
+        <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div>
+                <div class="fw-semibold">删除公司</div>
+                <div class="small text-muted">逻辑删除后，所有成员将无法访问该公司；公司业务数据仍保留在数据库中。</div>
+            </div>
+            <button type="button" class="btn btn-outline-danger"
+                    th:attr="data-company-id=${company.id},data-company-name=${company.name}"
+                    onclick="openDeleteCompanyModal(this)">删除公司</button>
+        </div>
+    </div>
+
+    <div class="card border-danger mb-4" th:if="${company.role == 'MEMBER'}">
+        <div class="card-header text-danger fw-semibold">退出公司</div>
+        <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="small text-muted">退出后将无法访问本公司业务数据，重新加入需由管理员再次邀请并接受。</div>
+            <button type="button" class="btn btn-outline-danger"
+                    th:onclick="leaveCompany([[${company.id}]])">退出公司</button>
+        </div>
+    </div>
+</div>
+
+<!-- 编辑公司名称 -->
+<div class="modal fade" id="renameCompanyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form data-company-rename-form th:attr="data-company-id=${company.id}">
+                <div class="modal-header">
+                    <h5 class="modal-title">编辑公司名称</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-danger d-none" data-company-form-error role="alert"></div>
+                    <label class="form-label required" for="renameCompanyName">公司名称</label>
+                    <input type="text" class="form-control" id="renameCompanyName" name="name" maxlength="128"
+                           th:value="${company.name}" required>
+                    <div class="form-text">公司名称允许重复；不会改变默认公司身份。</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 邀请成员 -->
+<div class="modal fade" id="inviteMemberModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form data-company-invite-form th:attr="data-company-id=${company.id}">
+                <div class="modal-header">
+                    <h5 class="modal-title">邀请成员</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-danger d-none" data-company-form-error role="alert"></div>
+                    <label class="form-label required" for="inviteMemberAccount">用户名 / 手机号</label>
+                    <input type="text" class="form-control" id="inviteMemberAccount" name="account"
+                           maxlength="64" placeholder="请输入已注册用户的用户名或手机号" required>
+                    <div class="form-text">对方接受邀请后，将成为本公司普通成员；邀请 7 天内有效。</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">发送邀请</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 转让管理员 -->
+<div class="modal fade" id="transferAdminModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form data-company-transfer-form th:attr="data-company-id=${company.id}">
+                <input type="hidden" name="userId" id="transferAdminUserId">
+                <div class="modal-header">
+                    <h5 class="modal-title text-warning-emphasis">转让管理员身份</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-danger d-none" data-company-form-error role="alert"></div>
+                    <p>确定将管理员身份转让给 <strong id="transferAdminTargetName">该成员</strong> 吗？</p>
+                    <ul class="small text-muted mb-0">
+                        <li>对方将成为本公司唯一管理员；</li>
+                        <li>你将立即变为普通成员，失去公司资料与成员管理权限；</li>
+                        <li>你仍可查看和维护本公司全部业务数据。</li>
+                    </ul>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-warning">确认转让</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 删除公司 -->
+<div class="modal fade" id="deleteCompanyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form data-company-delete-form th:attr="data-company-id=${company.id}">
+                <div class="modal-header">
+                    <h5 class="modal-title text-danger">删除公司</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-danger d-none" data-company-form-error role="alert"></div>
+                    <p>即将删除公司 <strong id="deleteCompanyName"></strong>。</p>
+                    <div class="alert alert-warning small">
+                        公司将被逻辑删除：所有成员将无法访问该公司，业务数据仍保留在数据库中。
+                    </div>
+                    <label class="form-label" for="deleteCompanyConfirmInput">
+                        请输入公司名称确认删除
+                    </label>
+                    <input type="text" class="form-control" id="deleteCompanyConfirmInput"
+                           autocomplete="off" placeholder="请输入上方公司名称">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-danger">确认删除</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div id="toastContainer" class="position-fixed top-0 end-0 p-3" style="z-index:1080; max-width:360px;"></div>
+<th:block th:replace="~{fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

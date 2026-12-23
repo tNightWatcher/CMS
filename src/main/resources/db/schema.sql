@@ -29,14 +29,14 @@ CREATE TABLE IF NOT EXISTS `invoice` (
     `risk_level`      VARCHAR(32)     DEFAULT NULL COMMENT '发票风险等级',
     `issuer`          VARCHAR(64)     DEFAULT NULL COMMENT '开票人',
     `remark`          VARCHAR(1000)   DEFAULT NULL COMMENT '备注',
-    `contract_id`     BIGINT UNSIGNED DEFAULT NULL COMMENT '关联合同 ID（可空，唯一）',
-    `user_id`         BIGINT UNSIGNED NOT NULL COMMENT '所属用户 ID（数据隔离）',
+    `contract_id`     BIGINT UNSIGNED DEFAULT NULL COMMENT '同公司关联合同 ID（可空，唯一）',
+    `company_id`      BIGINT UNSIGNED NOT NULL COMMENT '所属公司 ID（数据隔离）',
     `create_time`     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time`     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uk_invoice_no` (`invoice_no`),
+    UNIQUE KEY `uk_invoice_company_no` (`company_id`, `invoice_no`),
     UNIQUE KEY `uk_invoice_contract` (`contract_id`),
-    KEY `idx_invoice_user` (`user_id`),
+    KEY `idx_invoice_company` (`company_id`),
     KEY `idx_invoice_date` (`invoice_date`),
     KEY `idx_buyer_name` (`buyer_name`),
     KEY `idx_total_amount` (`total_amount`),
@@ -96,12 +96,12 @@ CREATE TABLE IF NOT EXISTS `contract` (
     `contract_date` DATE            NOT NULL COMMENT '合同日期（签订日期）',
     `status`        VARCHAR(32)     NOT NULL DEFAULT 'INITIAL' COMMENT '合同状态：INITIAL/ONE_SEALED/BOTH_SEALED',
     `invoice_id`    BIGINT UNSIGNED DEFAULT NULL COMMENT '关联发票 ID（可空，唯一）',
-    `user_id`       BIGINT UNSIGNED NOT NULL COMMENT '所属用户 ID（数据隔离）',
+    `company_id`    BIGINT UNSIGNED NOT NULL COMMENT '所属公司 ID（数据隔离）',
     `create_time`   DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建日期',
     `update_time`   DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_contract_invoice` (`invoice_id`),
-    KEY `idx_contract_user` (`user_id`),
+    KEY `idx_contract_company` (`company_id`),
     KEY `idx_contract_party_a` (`party_a`),
     KEY `idx_contract_party_b` (`party_b`),
     KEY `idx_contract_date` (`contract_date`),
@@ -127,7 +127,50 @@ CREATE TABLE IF NOT EXISTS `contract_attachment` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='合同附件表（每份合同至多一个附件）';
 
 -- ------------------------------------------------------------
--- 5. 系统用户表（登录注册）
+-- 5. 公司、成员、邀请
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `company` (
+    `id`                  BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `name`                VARCHAR(128)    NOT NULL COMMENT '公司名称（不唯一）',
+    `created_by_user_id`  BIGINT UNSIGNED NOT NULL COMMENT '创建人用户 ID（仅审计，不参与权限）',
+    `default_company`     TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否注册时创建的默认公司：1 是 / 0 否',
+    `status`              VARCHAR(16)     NOT NULL DEFAULT 'ACTIVE' COMMENT '状态：ACTIVE 正常 / DELETED 已逻辑删除',
+    `deleted_at`          DATETIME        DEFAULT NULL COMMENT '逻辑删除时间',
+    `create_time`         DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time`         DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    PRIMARY KEY (`id`),
+    KEY `idx_company_status` (`status`),
+    KEY `idx_company_created_by` (`created_by_user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='公司表（名称不唯一）';
+
+CREATE TABLE IF NOT EXISTS `company_member` (
+    `id`          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `company_id`  BIGINT UNSIGNED NOT NULL COMMENT '公司 ID',
+    `user_id`     BIGINT UNSIGNED NOT NULL COMMENT '用户 ID',
+    `role`        VARCHAR(16)     NOT NULL COMMENT '公司内角色：ADMIN 管理员 / MEMBER 普通成员',
+    `joined_at`   DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '加入时间',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_company_member_company_user` (`company_id`, `user_id`),
+    KEY `idx_company_member_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='公司成员关系表';
+
+CREATE TABLE IF NOT EXISTS `company_invitation` (
+    `id`               BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `company_id`       BIGINT UNSIGNED NOT NULL COMMENT '公司 ID',
+    `invitee_user_id`  BIGINT UNSIGNED NOT NULL COMMENT '被邀请用户 ID',
+    `inviter_user_id`  BIGINT UNSIGNED NOT NULL COMMENT '邀请人用户 ID（管理员）',
+    `status`           VARCHAR(16)     NOT NULL DEFAULT 'PENDING' COMMENT '状态：PENDING/ACCEPTED/REJECTED/CANCELED/EXPIRED',
+    `expires_at`       DATETIME        NOT NULL COMMENT '过期时间',
+    `respond_time`     DATETIME        DEFAULT NULL COMMENT '响应时间',
+    `create_time`      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '邀请时间',
+    `update_time`      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    PRIMARY KEY (`id`),
+    KEY `idx_invitation_invitee_status` (`invitee_user_id`, `status`),
+    KEY `idx_invitation_company_status` (`company_id`, `status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='公司成员邀请表';
+
+-- ------------------------------------------------------------
+-- 6. 系统用户表（登录注册）
 -- ------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `sys_user` (
     `id`              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -138,11 +181,15 @@ CREATE TABLE IF NOT EXISTS `sys_user` (
     `avatar_type`     VARCHAR(16)     NOT NULL DEFAULT 'default' COMMENT '头像类型：default 系统默认 / upload 用户上传',
     `avatar_key`      VARCHAR(512)    DEFAULT NULL COMMENT '默认头像编号或上传头像的存储 Key',
     `avatar_storage_type` VARCHAR(16) DEFAULT NULL COMMENT '上传头像的存储方式：local / oss',
+    `default_company_id` BIGINT UNSIGNED DEFAULT NULL COMMENT '注册时创建的默认公司 ID（不可变）',
+    `current_company_id` BIGINT UNSIGNED DEFAULT NULL COMMENT '当前所在公司 ID',
     `status`          TINYINT(1)      NOT NULL DEFAULT 1 COMMENT '状态：1 正常 / 0 禁用',
     `last_login_time` DATETIME        DEFAULT NULL COMMENT '最近登录时间',
     `create_time`     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time`     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_user_username` (`username`),
-    UNIQUE KEY `uk_user_phone` (`phone`)
+    UNIQUE KEY `uk_user_phone` (`phone`),
+    KEY `idx_user_default_company` (`default_company_id`),
+    KEY `idx_user_current_company` (`current_company_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='系统用户表';

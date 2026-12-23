@@ -51,8 +51,8 @@ public interface ContractMapper {
         private Boolean onlyUnlinked;
         /** 当前发票 ID（用于候选列表：允许已关联当前发票的合同可选） */
         private Long currentInvoiceId;
-        /** 所属用户 ID（数据隔离，必填） */
-        private Long userId;
+        /** 所属公司 ID（数据隔离，必填） */
+        private Long companyId;
 
         public String getPartyA() {
             return partyA;
@@ -134,12 +134,12 @@ public interface ContractMapper {
             this.currentInvoiceId = currentInvoiceId;
         }
 
-        public Long getUserId() {
-            return userId;
+        public Long getCompanyId() {
+            return companyId;
         }
 
-        public void setUserId(Long userId) {
-            this.userId = userId;
+        public void setCompanyId(Long companyId) {
+            this.companyId = companyId;
         }
     }
 }

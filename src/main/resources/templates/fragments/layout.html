@@ -25,6 +25,67 @@
             <span class="cms-header-sub" id="cmsHeaderSub" th:text="${pageSubtitle} ?: ''"></span>
             <span class="cms-header-spacer"></span>
             <div class="cms-header-actions">
+                <div class="dropdown cms-header-company" th:if="${currentUser != null}">
+                    <button class="btn cms-company-switcher dropdown-toggle" type="button"
+                            data-bs-toggle="dropdown" aria-expanded="false"
+                            th:title="${currentUser.company() != null ? currentUser.company().name() : '未加入公司'}">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M4 21V8l8-4 8 4v13M9 21v-5h6v5M8 10h.01M12 10h.01M16 10h.01M8 13h.01M12 13h.01M16 13h.01"/>
+                        </svg>
+                        <span class="cms-company-switcher-name" data-current-company-name
+                              th:text="${currentUser.company() != null ? currentUser.company().name() : '未加入公司'}">公司</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end cms-company-menu">
+                        <li><h6 class="dropdown-header">切换公司</h6></li>
+                        <li data-company-option-anchor class="d-none"></li>
+                        <li th:each="c : ${myCompanies}" data-company-option>
+                            <button type="button" class="dropdown-item cms-company-option"
+                                    th:classappend="${c.current} ? 'active' : ''"
+                                    th:attr="data-company-id=${c.id},data-company-name=${c.name},data-company-current=${c.current}"
+                                    onclick="switchCompanyFromDropdown(this)">
+                                <span class="cms-company-option-main">
+                                    <span class="cms-company-option-name" th:text="${c.name}">公司名称</span>
+                                    <span class="cms-company-check" th:if="${c.current}">✓</span>
+                                </span>
+                                <span class="cms-company-option-meta">
+                                    <span th:text="${c.role == 'ADMIN' ? '管理员' : '成员'}">成员</span>
+                                    <span th:if="${c.defaultCompany}"> · 默认公司</span>
+                                    <span> · <span th:text="${c.memberCount}">1</span> 人</span>
+                                    <th:block th:if="${c.joinedAt != null}"> · 加入于 <span th:text="${#strings.substring(c.joinedAt.toString(), 0, 10)}">2026-12-23</span></th:block>
+                                </span>
+                            </button>
+                        </li>
+                        <li th:if="${#lists.isEmpty(myCompanies)}" data-company-option>
+                            <span class="dropdown-item-text small text-muted">暂无可切换的公司</span>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <a class="dropdown-item cms-company-menu-link" th:href="@{/companies}"
+                               onclick="if(window.cmsOpenTabByUrl){cmsOpenTabByUrl('/companies','公司中心');return false;}">
+                                公司中心
+                                <span class="badge rounded-pill text-bg-warning ms-1" data-header-invite-count
+                                      th:classappend="${pendingInviteCount == null or pendingInviteCount == 0} ? 'd-none' : ''"
+                                      th:text="${pendingInviteCount} ?: 0">0</span>
+                            </a>
+                        </li>
+                        <li>
+                            <button type="button" class="dropdown-item" data-bs-toggle="modal"
+                                    data-bs-target="#headerCreateCompanyModal">＋ 创建公司</button>
+                        </li>
+                    </ul>
+                </div>
+                <a class="cms-icon-btn cms-invite-bell" th:if="${currentUser != null}"
+                   th:href="@{/companies}" title="公司邀请"
+                   onclick="if(window.cmsOpenTabByUrl){cmsOpenTabByUrl('/companies','公司中心');return false;}">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+                         stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
+                    </svg>
+                    <span class="cms-invite-badge" data-header-invite-badge
+                          th:classappend="${pendingInviteCount == null or pendingInviteCount == 0} ? 'd-none' : ''"
+                          th:text="${pendingInviteCount} ?: 0">0</span>
+                </a>
                 <a class="cms-header-user" th:if="${currentUser != null}"
                    th:href="@{/profile}" th:title="'个人信息 - ' + ${currentUser.displayName()}"
                    onclick="if(window.cmsOpenTabByUrl){cmsOpenTabByUrl('/profile','个人信息');return false;}">
@@ -67,6 +128,31 @@
 <!--            </div>-->
         </main>
     </div>
+
+<!-- 顶部公司切换器的创建公司弹窗 -->
+<div class="modal fade" id="headerCreateCompanyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form data-company-create-form>
+                <div class="modal-header">
+                    <h5 class="modal-title">创建公司</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-danger d-none" data-company-form-error role="alert"></div>
+                    <label class="form-label required" for="headerCreateCompanyName">公司名称</label>
+                    <input type="text" class="form-control" id="headerCreateCompanyName" name="name"
+                           maxlength="128" placeholder="请输入公司名称" required>
+                    <div class="form-text">公司名称允许重复；创建后你将成为该公司的管理员。</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">创建并进入</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 </div>
 </body>
 </html>

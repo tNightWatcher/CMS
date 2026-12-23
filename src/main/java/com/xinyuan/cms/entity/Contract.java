@@ -23,7 +23,7 @@ public class Contract {
     /** 关联发票 ID（可空，1:1） */
     private Long invoiceId;
     /** 所属用户 ID（数据隔离） */
-    private Long userId;
+    private Long companyId;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
 
@@ -83,12 +83,12 @@ public class Contract {
         this.invoiceId = invoiceId;
     }
 
-    public Long getUserId() {
-        return userId;
+    public Long getCompanyId() {
+        return companyId;
     }
 
-    public void setUserId(Long userId) {
-        this.userId = userId;
+    public void setCompanyId(Long companyId) {
+        this.companyId = companyId;
     }
 
     public LocalDateTime getCreateTime() {

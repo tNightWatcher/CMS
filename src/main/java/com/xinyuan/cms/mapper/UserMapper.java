@@ -31,5 +31,11 @@ public interface UserMapper {
                      @Param("avatarKey") String avatarKey,
                      @Param("avatarStorageType") String avatarStorageType);
 
+    int updateCurrentCompany(@Param("id") Long id, @Param("companyId") Long companyId);
+
+    int updateRegistrationCompany(@Param("id") Long id,
+                                  @Param("defaultCompanyId") Long defaultCompanyId,
+                                  @Param("currentCompanyId") Long currentCompanyId);
+
     int updatePassword(@Param("id") Long id, @Param("passwordHash") String passwordHash);
 }

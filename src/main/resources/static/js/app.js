@@ -774,7 +774,6 @@
                     ? '<span class="badge bg-secondary">已被其他发票关联</span>'
                     : '<span class="badge bg-success">可选</span>';
                 html += "<tr>" +
-                    "<td>" + c.id + "</td>" +
                     "<td>" + cmsEscape(c.partyA) + "</td>" +
                     "<td>" + cmsEscape(c.partyB) + "</td>" +
                     '<td class="amount">' + (c.totalAmount === null ? "" : c.totalAmount) + "</td>" +
