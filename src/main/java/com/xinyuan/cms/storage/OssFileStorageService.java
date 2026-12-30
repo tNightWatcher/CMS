@@ -74,7 +74,8 @@ public class OssFileStorageService implements FileStorageService {
         try {
             getClient().deleteObject(bucket, objectKey);
         } catch (Exception e) {
-            log.warn("OSS 删除失败: {}", objectKey, e);
+            log.error("OSS 删除失败: {}", objectKey, e);
+            throw new StorageException("OSS 删除失败: " + objectKey, e);
         }
     }
 

@@ -41,6 +41,7 @@ public class AuthInterceptor implements HandlerInterceptor {
             AuthContext.CompanyContext company = companyService.resolveContext(user.getId());
             AuthContext.set(new AuthContext.CurrentUser(user.getId(), user.getUsername(), user.getNickname(),
                     user.getPhone(), user.getAvatarUrl(), token, company));
+            request.setAttribute(CsrfInterceptor.CSRF_TOKEN_ATTRIBUTE, authService.csrfToken(token));
             return true;
         }
 

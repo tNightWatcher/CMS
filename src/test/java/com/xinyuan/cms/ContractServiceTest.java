@@ -10,6 +10,7 @@ import com.xinyuan.cms.mapper.ContractMapper;
 import com.xinyuan.cms.mapper.InvoiceMapper;
 import com.xinyuan.cms.security.AuthContext;
 import com.xinyuan.cms.service.ContractService;
+import com.xinyuan.cms.service.FileCleanupService;
 import com.xinyuan.cms.storage.FileStorageService;
 import com.xinyuan.cms.storage.StorageRouter;
 import org.junit.jupiter.api.AfterEach;
@@ -28,7 +29,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -51,6 +54,9 @@ class ContractServiceTest {
 
     @Mock
     private StorageRouter storageRouter;
+
+    @Mock
+    private FileCleanupService fileCleanupService;
 
     @InjectMocks
     private ContractService contractService;
@@ -114,14 +120,12 @@ class ContractServiceTest {
         att.setStorageType("local");
         att.setStorageKey("contract/3/INITIAL_1.docx");
         when(attachmentMapper.selectAllByContractId(3L)).thenReturn(java.util.List.of(att));
-        when(storageRouter.forType("local")).thenReturn(localStorage);
-
         String unlinkedInvoiceNo = contractService.delete(3L);
 
         assertEquals("NO-7", unlinkedInvoiceNo);
         verify(invoiceMapper).unbindContract(7L);
         verify(contractMapper).unbindInvoice(3L);
-        verify(localStorage).delete("contract/3/INITIAL_1.docx");
+        verify(fileCleanupService).scheduleDelete("local", "contract/3/INITIAL_1.docx");
         verify(attachmentMapper).deleteByContractId(3L);
         verify(contractMapper).deleteById(3L);
     }
@@ -178,13 +182,13 @@ class ContractServiceTest {
         existing.setStorageType("local");
         existing.setStorageKey("contract/3/INITIAL_old.docx");
         when(attachmentMapper.selectAllByContractId(3L)).thenReturn(java.util.List.of(existing));
-        when(storageRouter.forType("local")).thenReturn(localStorage);
         when(attachmentMapper.selectByContractId(3L)).thenReturn(existing);
 
         contractService.uploadAttachment(3L, "new.docx", "application/msword",
                 java.io.InputStream.nullInputStream(), 100L);
 
-        verify(localStorage).delete("contract/3/INITIAL_old.docx");
+        verify(fileCleanupService).scheduleDelete("local", "contract/3/INITIAL_old.docx");
+        verify(fileCleanupService).cleanupNewFileOnRollback(eq("local"), anyString());
         verify(localStorage).store(any(), argThat(key -> key.startsWith("contract/3/ONE_SEALED_")),
                 org.mockito.ArgumentMatchers.eq("application/msword"), org.mockito.ArgumentMatchers.eq(100L));
         verify(attachmentMapper).update(argThat(a -> "ONE_SEALED".equals(a.getContractStatus())
@@ -201,8 +205,6 @@ class ContractServiceTest {
         when(contractMapper.selectById(3L)).thenReturn(contract);
         when(storageRouter.active()).thenReturn(localStorage);
         when(localStorage.type()).thenReturn("local");
-        when(storageRouter.forType("local")).thenReturn(localStorage);
-
         ContractAttachment first = new ContractAttachment();
         first.setId(11L);
         first.setStorageType("local");
@@ -217,8 +219,8 @@ class ContractServiceTest {
         contractService.uploadAttachment(3L, "new.docx", "application/msword",
                 java.io.InputStream.nullInputStream(), 100L);
 
-        verify(localStorage).delete("contract/3/INITIAL_old.docx");
-        verify(localStorage).delete("contract/3/ONE_SEALED_old.docx");
+        verify(fileCleanupService).scheduleDelete("local", "contract/3/INITIAL_old.docx");
+        verify(fileCleanupService).scheduleDelete("local", "contract/3/ONE_SEALED_old.docx");
         verify(attachmentMapper).deleteById(12L);
         verify(attachmentMapper).update(first);
         verify(attachmentMapper, never()).insert(any());

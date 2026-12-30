@@ -34,15 +34,18 @@ public class ContractService {
     private final ContractAttachmentMapper attachmentMapper;
     private final InvoiceMapper invoiceMapper;
     private final StorageRouter storageRouter;
+    private final FileCleanupService fileCleanupService;
 
     public ContractService(ContractMapper contractMapper,
                            ContractAttachmentMapper attachmentMapper,
                            InvoiceMapper invoiceMapper,
-                           StorageRouter storageRouter) {
+                           StorageRouter storageRouter,
+                           FileCleanupService fileCleanupService) {
         this.contractMapper = contractMapper;
         this.attachmentMapper = attachmentMapper;
         this.invoiceMapper = invoiceMapper;
         this.storageRouter = storageRouter;
+        this.fileCleanupService = fileCleanupService;
     }
 
     public com.xinyuan.cms.common.PageResult<Contract> page(ContractMapper.ContractQuery query, int page, int size) {
@@ -157,8 +160,7 @@ public class ContractService {
         // 删除附件记录与文件
         List<ContractAttachment> attachments = attachmentMapper.selectAllByContractId(id);
         for (ContractAttachment a : attachments) {
-            FileStorageService storage = storageRouter.forType(a.getStorageType());
-            storage.delete(a.getStorageKey());
+            fileCleanupService.scheduleDelete(a.getStorageType(), a.getStorageKey());
         }
         attachmentMapper.deleteByContractId(id);
         contractMapper.deleteById(id);
@@ -184,25 +186,28 @@ public class ContractService {
             // 兼容历史“按状态多附件”数据：保留首条并清理其余记录和文件
             for (int i = 1; i < existingAttachments.size(); i++) {
                 ContractAttachment redundant = existingAttachments.get(i);
-                storageRouter.forType(redundant.getStorageType()).delete(redundant.getStorageKey());
+                fileCleanupService.scheduleDelete(redundant.getStorageType(), redundant.getStorageKey());
                 attachmentMapper.deleteById(redundant.getId());
             }
-            // 覆盖：删除旧文件（旧存储类型可能不同）
-            FileStorageService oldStorage = storageRouter.forType(existing.getStorageType());
-            oldStorage.delete(existing.getStorageKey());
+            // 先写入新文件并登记回滚补偿，数据库更新成功后再调度旧文件清理
+            String oldStorageType = existing.getStorageType();
+            String oldStorageKey = existing.getStorageKey();
+            storage.store(inputStream, key, contentType, size);
+            fileCleanupService.cleanupNewFileOnRollback(storage.type(), key);
             existing.setContractStatus(attachmentStatus);
             existing.setOriginalName(originalName);
             existing.setStorageType(storage.type());
             existing.setStorageKey(key);
             existing.setFileSize(size);
             existing.setContentType(contentType);
-            storage.store(inputStream, key, contentType, size);
             attachmentMapper.update(existing);
+            fileCleanupService.scheduleDelete(oldStorageType, oldStorageKey);
             log.info("覆盖上传合同附件成功, contractId={}, status={}, originalName={}, size={}",
                     contractId, attachmentStatus, originalName, size);
             return attachmentMapper.selectByContractId(contractId);
         } else {
             storage.store(inputStream, key, contentType, size);
+            fileCleanupService.cleanupNewFileOnRollback(storage.type(), key);
             ContractAttachment attachment = new ContractAttachment();
             attachment.setContractId(contractId);
             attachment.setContractStatus(attachmentStatus);
@@ -238,7 +243,7 @@ public class ContractService {
         getById(contractId);
         List<ContractAttachment> attachments = attachmentMapper.selectAllByContractId(contractId);
         for (ContractAttachment attachment : attachments) {
-            storageRouter.forType(attachment.getStorageType()).delete(attachment.getStorageKey());
+            fileCleanupService.scheduleDelete(attachment.getStorageType(), attachment.getStorageKey());
         }
         attachmentMapper.deleteByContractId(contractId);
         log.info("删除合同附件成功, contractId={}", contractId);

@@ -1,8 +1,8 @@
 package com.xinyuan.cms.controller.page;
 
 import com.xinyuan.cms.security.AuthInterceptor;
+import com.xinyuan.cms.security.AuthCookieService;
 import com.xinyuan.cms.service.AuthService;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.stereotype.Controller;
@@ -18,9 +18,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 public class AuthPageController {
 
     private final AuthService authService;
+    private final AuthCookieService authCookieService;
 
-    public AuthPageController(AuthService authService) {
+    public AuthPageController(AuthService authService, AuthCookieService authCookieService) {
         this.authService = authService;
+        this.authCookieService = authCookieService;
     }
 
     @GetMapping("/login")
@@ -55,11 +57,7 @@ public class AuthPageController {
     @PostMapping("/logout")
     public String logout(HttpServletRequest request, HttpServletResponse response) {
         authService.logout(AuthInterceptor.resolveToken(request));
-        Cookie cookie = new Cookie(AuthInterceptor.TOKEN_COOKIE, "");
-        cookie.setPath("/");
-        cookie.setMaxAge(0);
-        cookie.setHttpOnly(true);
-        response.addCookie(cookie);
+        authCookieService.clearCookie(response);
         return "redirect:/login";
     }
 }

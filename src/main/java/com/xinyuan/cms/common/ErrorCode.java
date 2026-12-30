@@ -20,7 +20,9 @@ public enum ErrorCode {
     PHONE_DUPLICATE(40905, "手机号已被其他账号使用"),
     INVALID_CREDENTIALS(40101, "账号或密码错误"),
     UNAUTHORIZED(40100, "未登录或登录已过期"),
-    FORBIDDEN(40301, "无权限执行该操作");
+    FORBIDDEN(40301, "无权限执行该操作"),
+    CSRF_INVALID(40302, "页面已过期，请刷新后重试"),
+    TOO_MANY_LOGIN_ATTEMPTS(42901, "登录失败次数过多，请稍后重试");
 
     private final int code;
     private final String message;

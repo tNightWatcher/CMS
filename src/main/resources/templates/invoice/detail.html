@@ -15,6 +15,7 @@
             <a data-nav="open" class="btn btn-outline-primary" th:href="@{/invoices/{id}/edit(id=${invoice.id})}">编辑</a>
             <form method="post" th:action="@{/invoices/{id}/delete(id=${invoice.id})}"
                   onsubmit="return confirmDeleteInvoice(event, this)">
+                <input type="hidden" name="_csrf" th:value="${csrfToken}">
                 <button type="submit" class="btn btn-outline-danger">删除</button>
             </form>
         </div>

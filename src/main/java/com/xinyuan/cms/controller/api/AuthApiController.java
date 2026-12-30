@@ -3,11 +3,10 @@ package com.xinyuan.cms.controller.api;
 import com.xinyuan.cms.common.Result;
 import com.xinyuan.cms.dto.LoginDTO;
 import com.xinyuan.cms.dto.RegisterDTO;
-import com.xinyuan.cms.security.AuthContext;
 import com.xinyuan.cms.security.AuthInterceptor;
+import com.xinyuan.cms.security.AuthCookieService;
 import com.xinyuan.cms.service.AuthService;
 import com.xinyuan.cms.vo.UserVO;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -30,9 +29,11 @@ import java.util.Map;
 public class AuthApiController {
 
     private final AuthService authService;
+    private final AuthCookieService authCookieService;
 
-    public AuthApiController(AuthService authService) {
+    public AuthApiController(AuthService authService, AuthCookieService authCookieService) {
         this.authService = authService;
+        this.authCookieService = authCookieService;
     }
 
     /**
@@ -47,11 +48,14 @@ public class AuthApiController {
      * 登录（账号密码）。
      */
     @PostMapping("/login")
-    public Result<Map<String, Object>> login(@Valid @RequestBody LoginDTO dto, HttpServletResponse response) {
-        AuthService.LoginResult result = authService.login(dto);
-        writeTokenCookie(response, result.getToken(), -1);
+    public Result<Map<String, Object>> login(@Valid @RequestBody LoginDTO dto,
+                                             HttpServletRequest request,
+                                             HttpServletResponse response) {
+        AuthService.LoginResult result = authService.login(dto, request.getRemoteAddr());
+        authCookieService.writeLoginCookie(response, result.getToken());
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("token", result.getToken());
+        data.put("csrfToken", authService.csrfToken(result.getToken()));
         data.put("user", result.getUser());
         return Result.ok(data);
     }
@@ -63,7 +67,7 @@ public class AuthApiController {
     public Result<Void> logout(HttpServletRequest request, HttpServletResponse response) {
         String token = AuthInterceptor.resolveToken(request);
         authService.logout(token);
-        writeTokenCookie(response, "", 0);
+        authCookieService.clearCookie(response);
         return Result.ok();
     }
 
@@ -71,27 +75,7 @@ public class AuthApiController {
      * 当前登录用户。
      */
     @GetMapping("/me")
-    public Result<UserVO> me() {
-        AuthContext.CurrentUser current = AuthContext.get();
-        if (current == null) {
-            return Result.ok(null);
-        }
-        UserVO vo = new UserVO();
-        vo.setId(current.id());
-        vo.setUsername(current.username());
-        vo.setNickname(current.nickname());
-        vo.setPhone(current.phone());
-        vo.setAvatarUrl(current.avatarUrl());
-        return Result.ok(vo);
-    }
-
-    private void writeTokenCookie(HttpServletResponse response, String value, int maxAge) {
-        Cookie cookie = new Cookie(AuthInterceptor.TOKEN_COOKIE, value);
-        cookie.setPath("/");
-        cookie.setHttpOnly(true);
-        if (maxAge >= 0) {
-            cookie.setMaxAge(maxAge);
-        }
-        response.addCookie(cookie);
+    public Result<UserVO> me(HttpServletRequest request) {
+        return Result.ok(authService.currentUser(AuthInterceptor.resolveToken(request)));
     }
 }

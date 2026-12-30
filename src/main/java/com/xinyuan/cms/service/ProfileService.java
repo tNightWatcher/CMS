@@ -52,12 +52,15 @@ public class ProfileService {
     private final UserMapper userMapper;
     private final StorageRouter storageRouter;
     private final AuthService authService;
+    private final FileCleanupService fileCleanupService;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
-    public ProfileService(UserMapper userMapper, StorageRouter storageRouter, AuthService authService) {
+    public ProfileService(UserMapper userMapper, StorageRouter storageRouter, AuthService authService,
+                          FileCleanupService fileCleanupService) {
         this.userMapper = userMapper;
         this.storageRouter = storageRouter;
         this.authService = authService;
+        this.fileCleanupService = fileCleanupService;
     }
 
     public UserVO getProfile(Long userId) {
@@ -142,18 +145,14 @@ public class ProfileService {
         } catch (IOException e) {
             throw new BusinessException(ErrorCode.STORAGE_ERROR, "头像保存失败");
         }
+        fileCleanupService.cleanupNewFileOnRollback(storage.type(), key);
 
         String oldType = user.getAvatarType();
         String oldKey = user.getAvatarKey();
         String oldStorageType = user.getAvatarStorageType();
-        try {
-            userMapper.updateAvatar(userId, AuthService.AVATAR_TYPE_UPLOAD, key, storage.type());
-        } catch (RuntimeException e) {
-            storage.delete(key);
-            throw e;
-        }
+        userMapper.updateAvatar(userId, AuthService.AVATAR_TYPE_UPLOAD, key, storage.type());
         if (AuthService.AVATAR_TYPE_UPLOAD.equals(oldType) && oldKey != null) {
-            storageRouter.forType(oldStorageType).delete(oldKey);
+            fileCleanupService.scheduleDelete(oldStorageType, oldKey);
         }
         user.setAvatarType(AuthService.AVATAR_TYPE_UPLOAD);
         user.setAvatarKey(key);

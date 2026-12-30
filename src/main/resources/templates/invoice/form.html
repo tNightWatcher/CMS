@@ -16,6 +16,7 @@
     <form id="invoiceForm" method="post" th:action="@{/invoices/save}"
           th:attr="data-invoice-id=${editing} ? ${invoiceId} : null"
           onsubmit="return submitInvoiceForm(event)">
+        <input type="hidden" name="_csrf" th:value="${csrfToken}">
         <div class="card mb-3">
             <div class="card-header fw-semibold">发票信息</div>
             <div class="card-body">

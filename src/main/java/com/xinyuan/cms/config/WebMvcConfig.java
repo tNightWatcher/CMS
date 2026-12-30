@@ -1,6 +1,7 @@
 package com.xinyuan.cms.config;
 
 import com.xinyuan.cms.security.AuthInterceptor;
+import com.xinyuan.cms.security.CsrfInterceptor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -12,19 +13,41 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class WebMvcConfig implements WebMvcConfigurer {
 
     private final AuthInterceptor authInterceptor;
+    private final CsrfInterceptor csrfInterceptor;
 
-    public WebMvcConfig(AuthInterceptor authInterceptor) {
+    public WebMvcConfig(AuthInterceptor authInterceptor, CsrfInterceptor csrfInterceptor) {
         this.authInterceptor = authInterceptor;
+        this.csrfInterceptor = csrfInterceptor;
     }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(authInterceptor)
+                .order(0)
                 .addPathPatterns("/**")
                 .excludePathPatterns(
                         "/login",
                         "/register",
-                        "/api/auth/**",
+                        "/api/auth/login",
+                        "/api/auth/register",
+                        "/api/auth/logout",
+                        "/api/auth/me",
+                        "/css/**",
+                        "/js/**",
+                        "/webjars/**",
+                        "/favicon.ico",
+                        "/error"
+                );
+        registry.addInterceptor(csrfInterceptor)
+                .order(1)
+                .addPathPatterns("/**")
+                .excludePathPatterns(
+                        "/login",
+                        "/register",
+                        "/api/auth/login",
+                        "/api/auth/register",
+                        "/api/auth/logout",
+                        "/api/auth/me",
                         "/css/**",
                         "/js/**",
                         "/webjars/**",

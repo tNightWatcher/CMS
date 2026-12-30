@@ -4,12 +4,11 @@ import com.xinyuan.cms.common.Result;
 import com.xinyuan.cms.controller.api.AuthApiController;
 import com.xinyuan.cms.dto.LoginDTO;
 import com.xinyuan.cms.dto.RegisterDTO;
-import com.xinyuan.cms.security.AuthContext;
+import com.xinyuan.cms.security.AuthCookieService;
 import com.xinyuan.cms.service.AuthService;
 import com.xinyuan.cms.vo.UserVO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -33,8 +32,9 @@ class AuthApiControllerTest {
     @Mock
     private AuthService authService;
 
-    @InjectMocks
-    private AuthApiController controller;
+    private AuthApiController controller() {
+        return new AuthApiController(authService, new AuthCookieService(false, 43200000L));
+    }
 
     @Test
     void register_shouldReturnUser() {
@@ -46,7 +46,7 @@ class AuthApiControllerTest {
         RegisterDTO dto = new RegisterDTO();
         dto.setUsername("alice");
         dto.setPassword("secret123");
-        Result<UserVO> result = controller.register(dto);
+        Result<UserVO> result = controller().register(dto);
 
         assertEquals(0, result.getCode());
         assertEquals("alice", result.getData().getUsername());
@@ -57,20 +57,26 @@ class AuthApiControllerTest {
         UserVO vo = new UserVO();
         vo.setId(1L);
         vo.setUsername("alice");
-        when(authService.login(any(LoginDTO.class))).thenReturn(new AuthService.LoginResult("tok-123", vo));
+        when(authService.login(any(LoginDTO.class), any())).thenReturn(new AuthService.LoginResult("tok-123", vo));
+        when(authService.csrfToken("tok-123")).thenReturn("csrf-123");
 
         LoginDTO dto = new LoginDTO();
         dto.setUsername("alice");
         dto.setPassword("secret123");
+        MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
-        Result<Map<String, Object>> result = controller.login(dto, response);
+        Result<Map<String, Object>> result = controller().login(dto, request, response);
 
         assertEquals(0, result.getCode());
         assertEquals("tok-123", result.getData().get("token"));
+        assertEquals("csrf-123", result.getData().get("csrfToken"));
         assertNotNull(result.getData().get("user"));
-        assertNotNull(response.getCookie("cms_token"));
-        assertEquals("tok-123", response.getCookie("cms_token").getValue());
-        org.junit.jupiter.api.Assertions.assertTrue(response.getCookie("cms_token").isHttpOnly());
+        String setCookie = response.getHeader("Set-Cookie");
+        assertNotNull(setCookie);
+        org.junit.jupiter.api.Assertions.assertTrue(setCookie.contains("cms_token=tok-123"));
+        org.junit.jupiter.api.Assertions.assertTrue(setCookie.contains("HttpOnly"));
+        org.junit.jupiter.api.Assertions.assertTrue(setCookie.contains("SameSite=Lax"));
+        org.junit.jupiter.api.Assertions.assertTrue(setCookie.contains("Max-Age=43200"));
     }
 
     @Test
@@ -79,33 +85,40 @@ class AuthApiControllerTest {
         request.addHeader("Authorization", "Bearer tok-123");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        Result<Void> result = controller.logout(request, response);
+        Result<Void> result = controller().logout(request, response);
 
         assertEquals(0, result.getCode());
         verify(authService).logout("tok-123");
-        assertNotNull(response.getCookie("cms_token"));
-        assertEquals(0, response.getCookie("cms_token").getMaxAge());
+        String setCookie = response.getHeader("Set-Cookie");
+        assertNotNull(setCookie);
+        org.junit.jupiter.api.Assertions.assertTrue(setCookie.contains("cms_token="));
+        org.junit.jupiter.api.Assertions.assertTrue(setCookie.contains("Max-Age=0"));
     }
 
     @Test
     void me_withoutLogin_shouldReturnNullData() {
-        Result<UserVO> result = controller.me();
+        Result<UserVO> result = controller().me(new MockHttpServletRequest());
         assertEquals(0, result.getCode());
         assertNull(result.getData());
     }
 
     @Test
     void me_withLogin_shouldReturnPhoneAndAvatar() {
-        AuthContext.set(new AuthContext.CurrentUser(1L, "alice", "Alice", "13800138000",
-                "/api/profile/avatar?v=test", "tok-123"));
-        try {
-            Result<UserVO> result = controller.me();
-            assertEquals(0, result.getCode());
-            assertEquals("13800138000", result.getData().getPhone());
-            assertEquals("/api/profile/avatar?v=test", result.getData().getAvatarUrl());
-            assertEquals("Alice", result.getData().getDisplayName());
-        } finally {
-            AuthContext.clear();
-        }
+        UserVO vo = new UserVO();
+        vo.setId(1L);
+        vo.setUsername("alice");
+        vo.setNickname("Alice");
+        vo.setPhone("13800138000");
+        vo.setAvatarUrl("/api/profile/avatar?v=test");
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer tok-123");
+        when(authService.currentUser("tok-123")).thenReturn(vo);
+
+        Result<UserVO> result = controller().me(request);
+
+        assertEquals(0, result.getCode());
+        assertEquals("13800138000", result.getData().getPhone());
+        assertEquals("/api/profile/avatar?v=test", result.getData().getAvatarUrl());
+        assertEquals("Alice", result.getData().getDisplayName());
     }
 }

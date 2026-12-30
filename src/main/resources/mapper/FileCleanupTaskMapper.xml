@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xinyuan.cms.mapper.FileCleanupTaskMapper">
+
+    <sql id="columns">
+        id, storage_type, storage_key, attempts, last_error, next_retry_time, create_time, update_time
+    </sql>
+
+    <insert id="insert" parameterType="com.xinyuan.cms.entity.FileCleanupTask"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO file_cleanup_task (storage_type, storage_key)
+        VALUES (#{storageType}, #{storageKey})
+    </insert>
+
+    <select id="selectDue" resultType="com.xinyuan.cms.entity.FileCleanupTask">
+        SELECT <include refid="columns"/> FROM file_cleanup_task
+        WHERE next_retry_time &lt;= #{now}
+        ORDER BY id ASC
+        LIMIT #{limit}
+    </select>
+
+    <delete id="deleteById">
+        DELETE FROM file_cleanup_task WHERE id = #{id}
+    </delete>
+
+    <update id="markFailure">
+        UPDATE file_cleanup_task
+        SET attempts = attempts + 1,
+            last_error = #{lastError},
+            next_retry_time = #{nextRetryTime}
+        WHERE id = #{id}
+    </update>
+
+</mapper>

@@ -1,6 +1,8 @@
 package com.xinyuan.cms.config;
 
 import com.xinyuan.cms.security.AuthContext;
+import com.xinyuan.cms.security.CsrfInterceptor;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
@@ -29,5 +31,14 @@ public class GlobalModelAdvice {
     @ModelAttribute("assetVersion")
     public String assetVersion() {
         return ASSET_VERSION;
+    }
+
+    /**
+     * 当前请求的 CSRF 令牌，模板通过 meta 和表单隐藏字段渲染给页面脚本。
+     */
+    @ModelAttribute("csrfToken")
+    public String csrfToken(HttpServletRequest request) {
+        Object token = request.getAttribute(CsrfInterceptor.CSRF_TOKEN_ATTRIBUTE);
+        return token == null ? null : token.toString();
     }
 }

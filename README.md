@@ -9,6 +9,7 @@
 ## 功能特性
 
 - **账号体系**：注册 / 登录 / 退出 / 当前用户；支持用户名或手机号 + 密码登录；密码 BCrypt 哈希，会话令牌走 HttpOnly Cookie（页面）或 `Authorization: Bearer`（接口）
+- **安全防护**：Cookie 带 HttpOnly / SameSite=Lax，可配置 Secure；Cookie 会话写请求校验 CSRF 令牌；全局安全响应头（CSP、X-Frame-Options、nosniff、HSTS 等）；登录按账号和 IP 滑动窗口限流
 - **个人信息**：点击右上角用户昵称/头像进入个人信息页（不在左侧菜单），可修改昵称、手机号、登录密码和上传头像；用户名不可修改
 - **默认头像与限制**：新用户及未设置头像的老用户从 100 个内置默认头像中随机分配；用户不可挑选默认头像，只能上传图片覆盖（JPG/PNG/GIF/BMP/WEBP，≤ 1MB）
 - **数据隔离**：发票、合同按 `company_id` 强制过滤，只能访问当前公司的业务数据；非当前公司数据统一视为不存在
@@ -24,6 +25,7 @@
 - **合同状态与附件**：`INITIAL`（未签订）/ `ONE_SEALED`（单方签订）/ `BOTH_SEALED`（双方签订）；每份合同至多一个附件，重复上传覆盖（≤ 3M，支持 doc/docx/pdf 及常见图片）
 - **合同 - 发票 1:1 关联**：发票侧关联 / 取消关联，并提供可选合同列表弹窗查询
 - **文件存储可切换**：本地磁盘（默认）或阿里云 OSS，通过配置开关切换，历史附件按各自记录的存储方式读取
+- **文件一致性补偿**：新文件写入成功、数据库提交后才清理旧文件；事务回滚清理新文件；删除失败写入 `file_cleanup_task` 定时重试
 
 ## 技术栈
 
@@ -54,8 +56,8 @@
 │   │   └── CmsApplication.java
 │   ├── src/main/resources/
 │   │   ├── application.properties
-│   │   ├── db/schema.sql        # 建表脚本（10 张表）
-│   │   ├── db/upgrade-user-profile.sql / upgrade-company-collaboration.sql / upgrade-message-center.sql  # 已有库升级脚本
+│   │   ├── db/schema.sql        # 建表脚本（11 张表）
+│   │   ├── db/upgrade-*.sql     # 已有库升级脚本（个人信息/公司协作/消息中心/文件一致性）
 │   │   ├── mapper/*.xml         # MyBatis XML
 │   │   ├── templates/           # Thymeleaf 页面（auth / profile / company / message / invoice / contract / fragments）
 │   │   └── static/              # css / js / favicon / 100 个内置默认头像
@@ -90,6 +92,7 @@ CREATE DATABASE cms DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 1. `cms/src/main/resources/db/upgrade-user-profile.sql`：增加手机号、头像字段与随机默认头像；
 2. `cms/src/main/resources/db/upgrade-company-collaboration.sql`：创建公司/成员/邀请表，为每个旧用户创建默认公司，并把原 `user_id` 下的发票、合同迁移到默认公司。
 3. `cms/src/main/resources/db/upgrade-message-center.sql`：创建通用消息表，并将已有公司邀请补录为消息。
+4. `cms/src/main/resources/db/upgrade-file-consistency.sql`：创建文件清理补偿任务表。
 
 ### 3. 配置环境变量
 
@@ -108,6 +111,10 @@ CREATE DATABASE cms DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 | `STORAGE_LOCAL_PATH` | 本地存储目录 | `./data/uploads` |
 | `OSS_ENDPOINT` / `OSS_BUCKET` / `OSS_ACCESS_KEY_ID` / `OSS_ACCESS_KEY_SECRET` / `OSS_PREFIX` | 阿里云 OSS 配置（`STORAGE_TYPE=oss` 时必填） | 空 / `contracts/` |
 | `AUTH_TOKEN_TTL_MILLIS` | 会话令牌有效期（毫秒） | `43200000`（12 小时） |
+| `AUTH_COOKIE_SECURE` | 生产 HTTPS 环境设为 `true`，使 Cookie 仅通过 HTTPS 发送 | `false` |
+| `LOGIN_MAX_ACCOUNT_FAILURES` / `LOGIN_ACCOUNT_WINDOW_SECONDS` / `LOGIN_BLOCK_SECONDS` | 单账号失败阈值、统计窗口、封禁时长 | `5` / `600` / `900` |
+| `LOGIN_MAX_IP_FAILURES` / `LOGIN_IP_WINDOW_SECONDS` | 单 IP 失败阈值与统计窗口 | `20` / `600` |
+| `STORAGE_CLEANUP_INTERVAL_MS` | 文件清理补偿任务重试间隔（毫秒） | `60000` |
 
 PowerShell 配置示例（`User` 级别）：
 
@@ -303,6 +310,8 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 | 40904 | 账号已存在 |
 | 40905 | 手机号已被其他账号使用 |
 | 40301 | 无权限执行该操作（如普通成员管理公司） |
+| 40302 | CSRF 令牌无效或已过期，请刷新页面 |
+| 42901 | 登录失败次数过多，请稍后重试 |
 | 41301 | 附件超过 3M / 头像超过 1MB 限制 |
 | 41501 | 附件类型不允许 |
 | 50001 | 文件解析失败 |
@@ -323,6 +332,7 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 | `company_member` | 公司成员关系（`company_id + user_id` 唯一），角色 `ADMIN` / `MEMBER`，每家公司仅一名管理员 |
 | `company_invitation` | 公司邀请，状态 `PENDING/ACCEPTED/REJECTED/CANCELED/EXPIRED`，接受后才产生成员关系 |
 | `user_message` | 用户站内消息（通用类型、标题内容、关联业务、已读时间等），当前承载收到的公司邀请 |
+| `file_cleanup_task` | 文件一致性补偿任务（数据库提交后待删除但暂时删除失败的旧文件） |
 
 详细字段与索引见 `docs/设计/2026-12-17-数据库表结构设计.md`。
 
@@ -344,4 +354,5 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 - API 接口设计：`docs/设计/2026-12-17-API接口设计.md`
 - 数据库表结构设计：`docs/设计/2026-12-17-数据库表结构设计.md`
 - 公司协作与权限设计：`docs/设计/2026-12-23-公司协作与权限设计.md`
+- 安全与文件一致性加固：`docs/设计/2026-12-24-安全与文件一致性加固.md`
 - 项目约定：`cms/AGENTS.md`

@@ -44,6 +44,7 @@ public class AuthService {
     private final UserMapper userMapper;
     private final CompanyMapper companyMapper;
     private final CompanyMemberMapper companyMemberMapper;
+    private final LoginAttemptService loginAttemptService;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
     private final SecureRandom secureRandom = new SecureRandom();
     /** token -> 会话信息（内存存储，单机有效；重启后需重新登录） */
@@ -52,10 +53,12 @@ public class AuthService {
     public AuthService(UserMapper userMapper,
                        CompanyMapper companyMapper,
                        CompanyMemberMapper companyMemberMapper,
+                       LoginAttemptService loginAttemptService,
                        @Value("${app.auth.token-ttl-millis:43200000}") long tokenTtlMillis) {
         this.userMapper = userMapper;
         this.companyMapper = companyMapper;
         this.companyMemberMapper = companyMemberMapper;
+        this.loginAttemptService = loginAttemptService;
         this.tokenTtlMillis = tokenTtlMillis;
     }
 
@@ -122,30 +125,60 @@ public class AuthService {
      */
     @Transactional
     public LoginResult login(LoginDTO dto) {
+        return doLogin(dto, null);
+    }
+
+    /**
+     * 登录入口：供 Web 层传入客户端地址，用于登录失败限流。
+     */
+    @Transactional
+    public LoginResult login(LoginDTO dto, String clientIp) {
+        return doLogin(dto, clientIp);
+    }
+
+    private LoginResult doLogin(LoginDTO dto, String clientIp) {
         String username = dto.getUsername() == null ? null : dto.getUsername().trim();
         String password = dto.getPassword();
         if (username == null || username.isBlank() || password == null || password.isBlank()) {
             log.warn("登录失败：账号或密码为空");
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "账号或密码错误");
         }
+        loginAttemptService.checkAllowed(username, clientIp);
         User user = userMapper.selectByUsername(username);
         if (user == null) {
             user = userMapper.selectByPhone(username);
         }
+        boolean alternateIdentifier = user != null && !user.getUsername().equalsIgnoreCase(username);
+        if (alternateIdentifier) {
+            loginAttemptService.checkAllowed(user.getUsername(), null);
+        }
         if (user == null || !passwordEncoder.matches(password, user.getPasswordHash())) {
+            loginAttemptService.onFailure(username, clientIp);
+            if (alternateIdentifier) {
+                loginAttemptService.onFailure(user.getUsername(), null);
+            }
             log.warn("登录失败：账号或密码错误");
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "账号或密码错误");
         }
         if (user.getStatus() != null && user.getStatus() == 0) {
+            loginAttemptService.onFailure(username, clientIp);
+            if (alternateIdentifier) {
+                loginAttemptService.onFailure(user.getUsername(), null);
+            }
             log.warn("登录失败：账号已被禁用, userId={}", user.getId());
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "账号已被禁用");
+        }
+        loginAttemptService.onSuccess(username);
+        if (alternateIdentifier) {
+            loginAttemptService.onSuccess(user.getUsername());
         }
         ensureDefaultAvatar(user);
         userMapper.updateLastLoginTime(user.getId());
         user.setLastLoginTime(LocalDateTime.now());
 
         String token = generateToken();
-        sessions.put(token, new Session(user.getId(), System.currentTimeMillis() + tokenTtlMillis));
+        String csrfToken = generateToken();
+        sessions.put(token, new Session(user.getId(), System.currentTimeMillis() + tokenTtlMillis, csrfToken));
         log.info("用户登录成功, userId={}, username={}", user.getId(), user.getUsername());
         return new LoginResult(token, toVO(user));
     }
@@ -172,6 +205,24 @@ public class AuthService {
         }
         ensureDefaultAvatar(user);
         return toVO(user);
+    }
+
+    /**
+     * 获取当前登录会话的 CSRF 令牌；会话不存在或已过期时返回 null。
+     */
+    public String csrfToken(String token) {
+        if (token == null || token.isBlank()) {
+            return null;
+        }
+        Session session = sessions.get(token);
+        if (session == null) {
+            return null;
+        }
+        if (session.expiresAt < System.currentTimeMillis()) {
+            sessions.remove(token);
+            return null;
+        }
+        return session.csrfToken;
     }
 
     /**
@@ -245,10 +296,12 @@ public class AuthService {
     private static final class Session {
         private final Long userId;
         private final long expiresAt;
+        private final String csrfToken;
 
-        private Session(Long userId, long expiresAt) {
+        private Session(Long userId, long expiresAt, String csrfToken) {
             this.userId = userId;
             this.expiresAt = expiresAt;
+            this.csrfToken = csrfToken;
         }
     }
 

@@ -45,19 +45,22 @@ public class InvoiceService {
     private final ContractService contractService;
     private final InvoiceAttachmentMapper invoiceAttachmentMapper;
     private final StorageRouter storageRouter;
+    private final FileCleanupService fileCleanupService;
 
     public InvoiceService(InvoiceMapper invoiceMapper,
                           InvoiceItemMapper invoiceItemMapper,
                           ContractMapper contractMapper,
                           ContractService contractService,
                           InvoiceAttachmentMapper invoiceAttachmentMapper,
-                          StorageRouter storageRouter) {
+                          StorageRouter storageRouter,
+                          FileCleanupService fileCleanupService) {
         this.invoiceMapper = invoiceMapper;
         this.invoiceItemMapper = invoiceItemMapper;
         this.contractMapper = contractMapper;
         this.contractService = contractService;
         this.invoiceAttachmentMapper = invoiceAttachmentMapper;
         this.storageRouter = storageRouter;
+        this.fileCleanupService = fileCleanupService;
     }
 
     /**
@@ -209,7 +212,7 @@ public class InvoiceService {
         }
         InvoiceAttachment attachment = invoiceAttachmentMapper.selectByInvoiceId(id);
         if (attachment != null) {
-            storageRouter.forType(attachment.getStorageType()).delete(attachment.getStorageKey());
+            fileCleanupService.scheduleDelete(attachment.getStorageType(), attachment.getStorageKey());
             invoiceAttachmentMapper.deleteByInvoiceId(id);
         }
         invoiceItemMapper.deleteByInvoiceId(id);
@@ -230,20 +233,24 @@ public class InvoiceService {
 
         InvoiceAttachment existing = invoiceAttachmentMapper.selectByInvoiceId(invoiceId);
         if (existing != null) {
-            // 覆盖：删除旧文件（旧存储类型可能不同）
-            storageRouter.forType(existing.getStorageType()).delete(existing.getStorageKey());
+            // 先写入新文件并登记回滚补偿，数据库更新成功后再调度旧文件清理
+            String oldStorageType = existing.getStorageType();
+            String oldStorageKey = existing.getStorageKey();
+            storage.store(inputStream, key, contentType, size);
+            fileCleanupService.cleanupNewFileOnRollback(storage.type(), key);
             existing.setOriginalName(originalName);
             existing.setStorageType(storage.type());
             existing.setStorageKey(key);
             existing.setFileSize(size);
             existing.setContentType(contentType);
-            storage.store(inputStream, key, contentType, size);
             invoiceAttachmentMapper.update(existing);
+            fileCleanupService.scheduleDelete(oldStorageType, oldStorageKey);
             log.info("覆盖上传发票附件成功, invoiceId={}, originalName={}, size={}",
                     invoiceId, originalName, size);
             return invoiceAttachmentMapper.selectByInvoiceId(invoiceId);
         }
         storage.store(inputStream, key, contentType, size);
+        fileCleanupService.cleanupNewFileOnRollback(storage.type(), key);
         InvoiceAttachment attachment = new InvoiceAttachment();
         attachment.setInvoiceId(invoiceId);
         attachment.setOriginalName(originalName);
@@ -279,7 +286,7 @@ public class InvoiceService {
         if (attachment == null) {
             return;
         }
-        storageRouter.forType(attachment.getStorageType()).delete(attachment.getStorageKey());
+        fileCleanupService.scheduleDelete(attachment.getStorageType(), attachment.getStorageKey());
         invoiceAttachmentMapper.deleteByInvoiceId(invoiceId);
         log.info("删除发票附件成功, invoiceId={}", invoiceId);
     }

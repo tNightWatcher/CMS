@@ -100,6 +100,7 @@
                         <a data-nav="open" class="btn btn-sm btn-outline-primary" th:href="@{/contracts/{id}/edit(id=${c.id})}">编辑</a>
                         <form class="d-inline" method="post" th:action="@{/contracts/{id}/delete(id=${c.id})}"
                               onsubmit="return confirmDeleteContract(event, this)">
+                            <input type="hidden" name="_csrf" th:value="${csrfToken}">
                             <button type="submit" class="btn btn-sm btn-outline-danger">删除</button>
                         </form>
                     </td>

@@ -11,6 +11,7 @@ import com.xinyuan.cms.mapper.CompanyMapper;
 import com.xinyuan.cms.mapper.CompanyMemberMapper;
 import com.xinyuan.cms.mapper.UserMapper;
 import com.xinyuan.cms.service.AuthService;
+import com.xinyuan.cms.service.LoginAttemptService;
 import com.xinyuan.cms.vo.UserVO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,11 +47,15 @@ class AuthServiceTest {
     @Mock
     private CompanyMemberMapper companyMemberMapper;
 
+    @Mock
+    private LoginAttemptService loginAttemptService;
+
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
-        authService = new AuthService(userMapper, companyMapper, companyMemberMapper, 43200000L);
+        authService = new AuthService(userMapper, companyMapper, companyMemberMapper,
+                loginAttemptService, 43200000L);
         org.mockito.Mockito.lenient().when(userMapper.insert(any(User.class))).thenAnswer(invocation -> {
             User saved = invocation.getArgument(0);
             if (saved.getId() == null) {
@@ -138,6 +143,9 @@ class AuthServiceTest {
         assertNotNull(result.getToken());
         assertEquals("alice", result.getUser().getUsername());
         verify(userMapper).updateLastLoginTime(7L);
+        verify(loginAttemptService).checkAllowed("alice", null);
+        verify(loginAttemptService).onSuccess("alice");
+        assertNotNull(authService.csrfToken(result.getToken()));
 
         UserVO current = authService.currentUser(result.getToken());
         assertNotNull(current);
@@ -160,6 +168,7 @@ class AuthServiceTest {
         dto.setPassword("wrong");
         BusinessException ex = assertThrows(BusinessException.class, () -> authService.login(dto));
         assertEquals(ErrorCode.INVALID_CREDENTIALS.getCode(), ex.getCode());
+        verify(loginAttemptService).onFailure("alice", null);
     }
 
     @Test

@@ -11,6 +11,7 @@ import com.xinyuan.cms.mapper.InvoiceItemMapper;
 import com.xinyuan.cms.mapper.InvoiceMapper;
 import com.xinyuan.cms.security.AuthContext;
 import com.xinyuan.cms.service.ContractService;
+import com.xinyuan.cms.service.FileCleanupService;
 import com.xinyuan.cms.service.InvoiceService;
 import com.xinyuan.cms.storage.FileStorageService;
 import com.xinyuan.cms.storage.StorageRouter;
@@ -60,6 +61,9 @@ class InvoiceServiceTest {
 
     @Mock
     private StorageRouter storageRouter;
+
+    @Mock
+    private FileCleanupService fileCleanupService;
 
     @InjectMocks
     private InvoiceService invoiceService;
@@ -227,11 +231,9 @@ class InvoiceServiceTest {
         attachment.setStorageType("local");
         attachment.setStorageKey("invoice/1/old.pdf");
         when(invoiceAttachmentMapper.selectByInvoiceId(1L)).thenReturn(attachment);
-        when(storageRouter.forType("local")).thenReturn(localStorage);
-
         invoiceService.delete(1L);
 
-        verify(localStorage).delete("invoice/1/old.pdf");
+        verify(fileCleanupService).scheduleDelete("local", "invoice/1/old.pdf");
         verify(invoiceAttachmentMapper).deleteByInvoiceId(1L);
         verify(invoiceMapper).deleteById(1L);
     }
@@ -252,6 +254,7 @@ class InvoiceServiceTest {
         assertEquals("local", saved.getStorageType());
         assertEquals(1024L, saved.getFileSize());
         verify(localStorage).store(any(), anyString(), eq("application/pdf"), eq(1024L));
+        verify(fileCleanupService).cleanupNewFileOnRollback(eq("local"), anyString());
         verify(invoiceAttachmentMapper).insert(any(InvoiceAttachment.class));
         verify(invoiceAttachmentMapper, never()).update(any());
     }
@@ -272,12 +275,11 @@ class InvoiceServiceTest {
         existing.setStorageType("local");
         existing.setStorageKey("invoice/1/old.pdf");
         when(invoiceAttachmentMapper.selectByInvoiceId(1L)).thenReturn(existing);
-        when(storageRouter.forType("local")).thenReturn(localStorage);
-
         invoiceService.uploadAttachment(1L, "new.png", "image/png",
                 java.io.InputStream.nullInputStream(), 2048L);
 
-        verify(localStorage).delete("invoice/1/old.pdf");
+        verify(fileCleanupService).scheduleDelete("local", "invoice/1/old.pdf");
+        verify(fileCleanupService).cleanupNewFileOnRollback(eq("local"), anyString());
         verify(invoiceAttachmentMapper).update(any(InvoiceAttachment.class));
         verify(invoiceAttachmentMapper, never()).insert(any());
         assertEquals("new.png", existing.getOriginalName());
@@ -320,11 +322,9 @@ class InvoiceServiceTest {
         attachment.setStorageType("local");
         attachment.setStorageKey("invoice/1/a.pdf");
         when(invoiceAttachmentMapper.selectByInvoiceId(1L)).thenReturn(attachment);
-        when(storageRouter.forType("local")).thenReturn(localStorage);
-
         invoiceService.deleteAttachment(1L);
 
-        verify(localStorage).delete("invoice/1/a.pdf");
+        verify(fileCleanupService).scheduleDelete("local", "invoice/1/a.pdf");
         verify(invoiceAttachmentMapper).deleteByInvoiceId(1L);
     }
 }

@@ -16,6 +16,7 @@
     <form id="contractForm" method="post" th:action="@{/contracts/save}"
           th:attr="data-contract-id=${editing} ? ${contractId} : null"
           onsubmit="return submitContractForm(event)">
+        <input type="hidden" name="_csrf" th:value="${csrfToken}">
         <div class="card mb-3">
             <div class="card-header fw-semibold">合同信息</div>
             <div class="card-body">

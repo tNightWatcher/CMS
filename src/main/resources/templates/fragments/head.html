@@ -4,6 +4,7 @@
 <head th:fragment="head">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta th:if="${csrfToken != null}" name="_csrf" th:content="${csrfToken}">
     <title th:text="${pageTitle != null and pageTitle != ''} ? ${pageTitle} : '工作台'">工作台</title>
     <link rel="icon" type="image/x-icon" th:href="@{/favicon.ico}">
     <link rel="icon" type="image/png" th:href="@{/favicon.png}">

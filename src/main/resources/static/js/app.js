@@ -17,6 +17,32 @@
         }
     }
 
+    function currentCsrfToken() {
+        const meta = document.querySelector('meta[name="_csrf"]');
+        return meta ? meta.getAttribute("content") || "" : "";
+    }
+
+    // 给原生 POST 表单补充同步令牌，页面刷新后从服务端渲染的 meta 读取
+    function appendCsrfFields() {
+        const token = currentCsrfToken();
+        if (!token) {
+            return;
+        }
+        document.querySelectorAll("form").forEach(function (form) {
+            if ((form.getAttribute("method") || "get").toLowerCase() !== "post") {
+                return;
+            }
+            if (form.querySelector('input[name="_csrf"]')) {
+                return;
+            }
+            const input = document.createElement("input");
+            input.type = "hidden";
+            input.name = "_csrf";
+            input.value = token;
+            form.appendChild(input);
+        });
+    }
+
     /**
      * 站内跳转：在工作台内时由父窗口页签承载，独立打开时退化为普通跳转。
      * mode：open（新页签/激活已有页签，默认）| replace（替换当前页签地址）| temp（新建一次性页签）
@@ -122,6 +148,7 @@
     }
 
     document.addEventListener("DOMContentLoaded", markPanelRoot);
+    document.addEventListener("DOMContentLoaded", appendCsrfFields);
 
     /**
      * 列表页手动输入每页显示条数：
@@ -169,6 +196,15 @@
     // 统一请求封装：解析 Result<T>，非 0 视为业务失败
     window.cmsRequest = async function (url, options) {
         const opts = Object.assign({credentials: "same-origin"}, options || {});
+        const method = (opts.method || "GET").toUpperCase();
+        if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS" && method !== "TRACE") {
+            const headers = new Headers(opts.headers || {});
+            const token = currentCsrfToken();
+            if (token) {
+                headers.set("X-CSRF-Token", token);
+            }
+            opts.headers = headers;
+        }
         const resp = await fetch(url, opts);
         let body;
         try {
@@ -679,7 +715,11 @@
             return true;
         }
         event.preventDefault();
-        fetch(form.action, {method: "POST", credentials: "same-origin"}).then(function (resp) {
+        fetch(form.action, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {"X-CSRF-Token": currentCsrfToken()}
+        }).then(function (resp) {
             if (!resp.ok) {
                 cmsToast("删除失败（HTTP " + resp.status + "）", "danger");
                 return;
@@ -706,7 +746,11 @@
             return true;
         }
         event.preventDefault();
-        fetch(form.action, {method: "POST", credentials: "same-origin"}).then(function (resp) {
+        fetch(form.action, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {"X-CSRF-Token": currentCsrfToken()}
+        }).then(function (resp) {
             if (!resp.ok) {
                 cmsToast("删除失败（HTTP " + resp.status + "）", "danger");
                 return;

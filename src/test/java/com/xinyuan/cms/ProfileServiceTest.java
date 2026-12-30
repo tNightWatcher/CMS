@@ -7,6 +7,7 @@ import com.xinyuan.cms.dto.ProfileUpdateDTO;
 import com.xinyuan.cms.entity.User;
 import com.xinyuan.cms.mapper.UserMapper;
 import com.xinyuan.cms.service.AuthService;
+import com.xinyuan.cms.service.FileCleanupService;
 import com.xinyuan.cms.service.ProfileService;
 import com.xinyuan.cms.storage.FileStorageService;
 import com.xinyuan.cms.storage.StorageRouter;
@@ -51,6 +52,9 @@ class ProfileServiceTest {
 
     @Mock
     private AuthService authService;
+
+    @Mock
+    private FileCleanupService fileCleanupService;
 
     @InjectMocks
     private ProfileService profileService;
@@ -177,8 +181,9 @@ class ProfileServiceTest {
         assertTrue(keyCaptor.getValue().startsWith("avatars/7/"));
         assertTrue(keyCaptor.getValue().endsWith(".png"));
         verify(userMapper).updateAvatar(eq(7L), eq("upload"), eq(keyCaptor.getValue()), eq("local"));
+        verify(fileCleanupService).cleanupNewFileOnRollback("local", keyCaptor.getValue());
         assertTrue(vo.getAvatarUrl().startsWith("/api/profile/avatar?v="));
-        verify(localStorage, never()).delete(anyString());
+        verify(fileCleanupService, never()).scheduleDelete(anyString(), anyString());
     }
 
     @Test
@@ -192,7 +197,8 @@ class ProfileServiceTest {
 
         profileService.uploadAvatar(7L, file);
 
-        verify(localStorage).delete("avatars/7/old.png");
+        verify(fileCleanupService).scheduleDelete("local", "avatars/7/old.png");
+        verify(fileCleanupService).cleanupNewFileOnRollback(eq("local"), anyString());
         verify(userMapper).updateAvatar(eq(7L), eq("upload"), anyString(), eq("local"));
     }
 

@@ -57,7 +57,8 @@ public class LocalFileStorageService implements FileStorageService {
         try {
             Files.deleteIfExists(resolveSafe(key));
         } catch (IOException e) {
-            log.warn("本地文件删除失败: {}", key, e);
+            log.error("本地文件删除失败: {}", key, e);
+            throw new StorageException("本地文件删除失败: " + key, e);
         }
     }
 

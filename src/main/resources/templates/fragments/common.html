@@ -26,6 +26,7 @@
                 <span class="navbar-text small" th:if="${currentUser != null}"
                       th:text="'当前用户：' + ${currentUser.displayName()}">当前用户</span>
                 <form th:if="${currentUser != null}" method="post" th:action="@{/logout}" class="m-0">
+                    <input type="hidden" name="_csrf" th:value="${csrfToken}">
                     <button type="submit" class="btn btn-sm btn-outline-light">退出登录</button>
                 </form>
             </div>

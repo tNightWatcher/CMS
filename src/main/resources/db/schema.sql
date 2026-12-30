@@ -189,7 +189,23 @@ CREATE TABLE IF NOT EXISTS `user_message` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户站内消息表';
 
 -- ------------------------------------------------------------
--- 7. 系统用户表（登录注册）
+-- 7. 文件清理补偿任务表（数据库提交后异步删除物理文件；失败后定时重试）
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `file_cleanup_task` (
+    `id`               BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `storage_type`     VARCHAR(16)     NOT NULL COMMENT '存储方式：local / oss',
+    `storage_key`      VARCHAR(512)    NOT NULL COMMENT '待清理的存储 Key',
+    `attempts`         INT             NOT NULL DEFAULT 0 COMMENT '已重试次数',
+    `last_error`       VARCHAR(500)    DEFAULT NULL COMMENT '最近一次失败原因',
+    `next_retry_time`  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '下次重试时间',
+    `create_time`      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time`      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    PRIMARY KEY (`id`),
+    KEY `idx_file_cleanup_retry` (`next_retry_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='文件一致性补偿清理任务';
+
+-- ------------------------------------------------------------
+-- 8. 系统用户表（登录注册）
 -- ------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `sys_user` (
     `id`              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
