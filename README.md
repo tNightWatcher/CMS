@@ -21,9 +21,9 @@
 - **消息中心**：右上角铃铛和左侧“消息中心”菜单进入同一页面，统一接收并处理收到的公司邀请，展示未读数量，支持标记已读；消息模型可扩展后续系统通知
 - **页面不展示内部 ID**：发票、合同、候选合同、公司中心及公司切换器不显示数据库主键；仅使用发票号码、名称、日期等可读信息
 - **发票管理**：列表多条件查询、详情（含商品明细）、手动新增 / 编辑 / 删除、批量导入 Excel（`.xls` / `.xlsx`）
-- **合同管理**：列表多条件查询、新增 / 编辑（手动填写）/ 删除、合同附件上传与预览；编辑页同步展示合同附件框与关联发票框
+- **合同管理**：列表多条件查询、新增 / 编辑（手动填写）/ 删除、合同附件上传与预览；新增页可选择合同状态并在保存合同的同时上传首个附件；编辑页同步展示合同附件框与关联发票框
 - **合同状态与附件**：`INITIAL`（未签订）/ `ONE_SEALED`（单方签订）/ `BOTH_SEALED`（双方签订）；每份合同至多一个附件，重复上传覆盖（≤ 3M，支持 doc/docx/pdf 及常见图片）
-- **合同 - 发票 1:1 关联**：发票侧关联 / 取消关联，并提供可选合同列表弹窗查询
+- **合同 - 发票 1:1 关联**：发票侧与合同编辑页都可关联 / 更换 / 取消关联；合同编辑页可选发票，并按价税合计、购买方名称、销售方名称筛选
 - **文件存储可切换**：本地磁盘（默认）或阿里云 OSS，通过配置开关切换，历史附件按各自记录的存储方式读取
 - **文件一致性补偿**：新文件写入成功、数据库提交后才清理旧文件；事务回滚清理新文件；删除失败写入 `file_cleanup_task` 定时重试
 
@@ -237,13 +237,16 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 | --- | --- | --- |
 | GET | `/api/contracts` | 列表多条件查询（AND 叠加） |
 | GET | `/api/contracts/{id}` | 详情（含附件、关联发票） |
-| POST | `/api/contracts` | 新增 |
+| POST | `/api/contracts` | 新增（JSON）；使用 `multipart/form-data` 时可同时传 `file` 上传首个附件，合同与附件同一事务 |
 | PUT | `/api/contracts/{id}` | 编辑（允许任意状态切换 / 回退） |
 | DELETE | `/api/contracts/{id}` | 删除（已关联发票自动解绑，同时删除附件） |
 | POST | `/api/contracts/{id}/attachment` | 上传附件（每份合同至多一个，重复上传覆盖） |
 | GET | `/api/contracts/{id}/attachment` | 下载 / 预览（`?download=true` 强制下载） |
 | DELETE | `/api/contracts/{id}/attachment` | 删除附件 |
 | GET | `/api/contracts/statuses` | 合同状态枚举 |
+| GET | `/api/contracts/invoice-candidates` | 合同编辑页待关联发票候选，支持 `totalAmountMin`、`totalAmountMax`、`buyerName`、`sellerName`、`page`、`size` |
+| PUT | `/api/contracts/{id}/invoice` | 合同侧选择发票关联；已有旧发票时替换，请求体 `{ "invoiceId": ... }` |
+| DELETE | `/api/contracts/{id}/invoice` | 合同侧取消关联发票 |
 
 公司与权限接口（`/api/companies`，需登录）：
 
@@ -307,6 +310,7 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 | 40901 | 数电发票号码已存在 |
 | 40902 | 数电发票号码不可修改 |
 | 40903 | 合同已被其他发票关联 |
+| 40906 | 发票已被其他合同关联 |
 | 40904 | 账号已存在 |
 | 40905 | 手机号已被其他账号使用 |
 | 40301 | 无权限执行该操作（如普通成员管理公司） |
@@ -355,4 +359,6 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 - 数据库表结构设计：`docs/设计/2026-12-17-数据库表结构设计.md`
 - 公司协作与权限设计：`docs/设计/2026-12-23-公司协作与权限设计.md`
 - 安全与文件一致性加固：`docs/设计/2026-12-24-安全与文件一致性加固.md`
+- 合同编辑页关联发票：`docs/设计/2026-12-30-合同编辑页关联发票.md`
+- 新增合同页合同附件：`docs/设计/2026-12-30-新增合同页合同附件.md`
 - 项目约定：`cms/AGENTS.md`

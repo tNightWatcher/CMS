@@ -204,6 +204,27 @@ class InvoiceServiceTest {
     }
 
     @Test
+    void invoiceCandidates_shouldApplyAmountAndCompanyFiltersAndForceCurrentCompany() {
+        BigDecimal min = new BigDecimal("100.00");
+        BigDecimal max = new BigDecimal("500.00");
+        when(invoiceMapper.count(any(InvoiceMapper.InvoiceQuery.class))).thenReturn(0L);
+        when(invoiceMapper.selectPage(any(InvoiceMapper.InvoiceQuery.class), anyInt(), anyInt()))
+                .thenReturn(java.util.List.of());
+
+        invoiceService.invoiceCandidates(min, max, "购买方公司", "销售方公司", 1, 10);
+
+        org.mockito.ArgumentCaptor<InvoiceMapper.InvoiceQuery> captor =
+                org.mockito.ArgumentCaptor.forClass(InvoiceMapper.InvoiceQuery.class);
+        verify(invoiceMapper).count(captor.capture());
+        InvoiceMapper.InvoiceQuery query = captor.getValue();
+        assertEquals(10L, query.getCompanyId());
+        assertEquals(min, query.getTotalAmountMin());
+        assertEquals(max, query.getTotalAmountMax());
+        assertEquals("购买方公司", query.getBuyerName());
+        assertEquals("销售方公司", query.getSellerName());
+    }
+
+    @Test
     void linkContract_shouldRejectOtherUsersContract() {
         Invoice invoice = new Invoice();
         invoice.setId(1L);

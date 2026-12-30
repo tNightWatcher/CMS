@@ -96,12 +96,54 @@ public class ContractService {
                 brief.setId(invoice.getId());
                 brief.setInvoiceNo(invoice.getInvoiceNo());
                 brief.setBuyerName(invoice.getBuyerName());
+                brief.setSellerName(invoice.getSellerName());
                 brief.setTotalAmount(invoice.getTotalAmount());
                 brief.setInvoiceDate(invoice.getInvoiceDate());
                 vo.setInvoice(brief);
             }
         }
         return vo;
+    }
+
+    /**
+     * 合同侧选择发票关联（1:1）。已有旧发票时先解绑旧发票；若目标发票已关联其他合同则拒绝。
+     */
+    @Transactional
+    public void linkInvoice(Long contractId, Long invoiceId) {
+        Contract contract = getById(contractId);
+        if (invoiceId == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择要关联的发票");
+        }
+        Invoice invoice = invoiceMapper.selectById(invoiceId);
+        Long companyId = CurrentCompany.requireCompanyId();
+        if (invoice == null || !companyId.equals(invoice.getCompanyId())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "发票不存在");
+        }
+        if (invoice.getContractId() != null && !invoice.getContractId().equals(contractId)) {
+            throw new BusinessException(ErrorCode.INVOICE_ALREADY_LINKED);
+        }
+        Long oldInvoiceId = contract.getInvoiceId();
+        if (oldInvoiceId != null && !oldInvoiceId.equals(invoiceId)) {
+            invoiceMapper.unbindContract(oldInvoiceId);
+        }
+        invoiceMapper.bindContract(invoiceId, contractId);
+        contractMapper.bindInvoice(contractId, invoiceId);
+        log.info("合同关联发票成功, contractId={}, invoiceId={}", contractId, invoiceId);
+    }
+
+    /**
+     * 合同侧取消关联发票。
+     */
+    @Transactional
+    public void unlinkInvoice(Long contractId) {
+        Contract contract = getById(contractId);
+        Long invoiceId = contract.getInvoiceId();
+        if (invoiceId == null) {
+            return;
+        }
+        invoiceMapper.unbindContract(invoiceId);
+        contractMapper.unbindInvoice(contractId);
+        log.info("合同取消关联发票成功, contractId={}, invoiceId={}", contractId, invoiceId);
     }
 
     @Transactional
@@ -117,6 +159,17 @@ public class ContractService {
         contractMapper.insert(contract);
         log.info("新增合同成功, contractId={}, partyA={}, partyB={}, totalAmount={}",
                 contract.getId(), contract.getPartyA(), contract.getPartyB(), contract.getTotalAmount());
+        return contract;
+    }
+
+    /**
+     * 新增合同并同时保存首个附件。合同创建与附件入库同一事务，附件失败则整体回滚。
+     */
+    @Transactional
+    public Contract createWithAttachment(ContractDTO dto, String originalName, String contentType,
+                                         InputStream inputStream, long size) {
+        Contract contract = create(dto);
+        uploadAttachment(contract.getId(), originalName, contentType, inputStream, size);
         return contract;
     }
 

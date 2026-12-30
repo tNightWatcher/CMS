@@ -11,6 +11,7 @@ public enum ErrorCode {
     INVOICE_NO_DUPLICATE(40901, "数电发票号码已存在"),
     INVOICE_NO_IMMUTABLE(40902, "数电发票号码不可修改"),
     CONTRACT_ALREADY_LINKED(40903, "合同已被其他发票关联"),
+    INVOICE_ALREADY_LINKED(40906, "发票已被其他合同关联"),
     ATTACHMENT_TOO_LARGE(41301, "附件超过 3M 限制"),
     ATTACHMENT_TYPE_NOT_ALLOWED(41501, "附件类型不允许"),
     FILE_PARSE_FAILED(50001, "文件解析失败"),

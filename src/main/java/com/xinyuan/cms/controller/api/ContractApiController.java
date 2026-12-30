@@ -5,11 +5,14 @@ import com.xinyuan.cms.common.ErrorCode;
 import com.xinyuan.cms.common.PageResult;
 import com.xinyuan.cms.common.Result;
 import com.xinyuan.cms.dto.ContractDTO;
+import com.xinyuan.cms.dto.LinkInvoiceDTO;
 import com.xinyuan.cms.entity.Contract;
 import com.xinyuan.cms.entity.ContractAttachment;
+import com.xinyuan.cms.entity.Invoice;
 import com.xinyuan.cms.enums.ContractStatus;
 import com.xinyuan.cms.mapper.ContractMapper;
 import com.xinyuan.cms.service.ContractService;
+import com.xinyuan.cms.service.InvoiceService;
 import com.xinyuan.cms.vo.ContractDetailVO;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
@@ -70,11 +73,14 @@ public class ContractApiController {
     }
 
     private final ContractService contractService;
+    private final InvoiceService invoiceService;
     private final org.springframework.core.env.Environment environment;
 
     public ContractApiController(ContractService contractService,
+                                 InvoiceService invoiceService,
                                  org.springframework.core.env.Environment environment) {
         this.contractService = contractService;
+        this.invoiceService = invoiceService;
         this.environment = environment;
     }
 
@@ -116,9 +122,44 @@ public class ContractApiController {
     /**
      * 2.3 新增合同。
      */
-    @PostMapping
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public Result<Contract> create(@Valid @RequestBody ContractDTO dto) {
         return Result.ok(contractService.create(dto));
+    }
+
+    /**
+     * 2.3.1 新增合同并同时上传首个附件（合同附件框选择文件时使用）。
+     * 合同创建与附件入库在同一事务中，任一失败都不会留下不完整的合同。
+     */
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Result<Contract> createWithAttachment(
+            @RequestParam String partyA,
+            @RequestParam String partyB,
+            @RequestParam BigDecimal totalAmount,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate contractDate,
+            @RequestParam(required = false) String status,
+            @RequestParam(value = "file", required = false) MultipartFile file) {
+        ContractDTO dto = new ContractDTO();
+        dto.setPartyA(partyA);
+        dto.setPartyB(partyB);
+        dto.setTotalAmount(totalAmount);
+        dto.setContractDate(contractDate);
+        dto.setStatus(status);
+        if (file == null || file.isEmpty()) {
+            return Result.ok(contractService.create(dto));
+        }
+        String ext = validateAttachmentFile(file);
+        String originalName = file.getOriginalFilename();
+        String contentType = CONTENT_TYPES.getOrDefault(ext, file.getContentType());
+        try (InputStream in = file.getInputStream()) {
+            return Result.ok(contractService.createWithAttachment(
+                    dto, originalName, contentType, in, file.getSize()));
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("新增合同并保存附件失败, filename={}", originalName, e);
+            throw new BusinessException(ErrorCode.STORAGE_ERROR, "附件保存失败: " + e.getMessage());
+        }
     }
 
     /**
@@ -141,27 +182,46 @@ public class ContractApiController {
     }
 
     /**
+     * 2.5.1 待关联发票候选列表：金额、购买方、销方筛选，仅当前公司数据。
+     */
+    @GetMapping("/invoice-candidates")
+    public Result<PageResult<Invoice>> invoiceCandidates(
+            @RequestParam(required = false) BigDecimal totalAmountMin,
+            @RequestParam(required = false) BigDecimal totalAmountMax,
+            @RequestParam(required = false) String buyerName,
+            @RequestParam(required = false) String sellerName,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return Result.ok(invoiceService.invoiceCandidates(totalAmountMin, totalAmountMax,
+                trimToNull(buyerName), trimToNull(sellerName), page, size));
+    }
+
+    /**
+     * 2.5.2 合同侧选择发票关联；当前合同已有旧发票时替换关联。
+     */
+    @PutMapping("/{id}/invoice")
+    public Result<Void> linkInvoice(@PathVariable Long id, @Valid @RequestBody LinkInvoiceDTO dto) {
+        contractService.linkInvoice(id, dto == null ? null : dto.getInvoiceId());
+        return Result.ok();
+    }
+
+    /**
+     * 2.5.3 合同侧取消关联发票。
+     */
+    @DeleteMapping("/{id}/invoice")
+    public Result<Void> unlinkInvoice(@PathVariable Long id) {
+        contractService.unlinkInvoice(id);
+        return Result.ok();
+    }
+
+    /**
      * 2.6 合同附件上传（每份合同至多一个，重复上传覆盖）。
      */
     @PostMapping("/{id}/attachment")
     public Result<ContractAttachment> uploadAttachment(@PathVariable Long id,
                                                        @RequestParam("file") MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择要上传的附件");
-        }
+        String ext = validateAttachmentFile(file);
         String originalName = file.getOriginalFilename();
-        String ext = extensionOf(originalName);
-        if (!ALLOWED_ATTACHMENT_EXT.contains(ext)) {
-            log.warn("附件上传失败：类型不允许, contractId={}, filename={}", id, originalName);
-            throw new BusinessException(ErrorCode.ATTACHMENT_TYPE_NOT_ALLOWED,
-                    "附件类型不允许，仅支持 doc/docx/pdf 及常见图片格式");
-        }
-        long maxBytes = environment.getProperty("app.attachment.max-size-bytes", Long.class, 3145728L);
-        if (file.getSize() > maxBytes) {
-            log.warn("附件上传失败：大小超限, contractId={}, size={}, maxBytes={}",
-                    id, file.getSize(), maxBytes);
-            throw new BusinessException(ErrorCode.ATTACHMENT_TOO_LARGE, "附件大小不能超过 3M");
-        }
         String contentType = CONTENT_TYPES.getOrDefault(ext, file.getContentType());
         try (InputStream in = file.getInputStream()) {
             ContractAttachment attachment = contractService.uploadAttachment(
@@ -173,6 +233,26 @@ public class ContractApiController {
             log.error("附件保存失败, contractId={}, filename={}", id, originalName, e);
             throw new BusinessException(ErrorCode.STORAGE_ERROR, "附件保存失败: " + e.getMessage());
         }
+    }
+
+    private String validateAttachmentFile(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择要上传的附件");
+        }
+        String originalName = file.getOriginalFilename();
+        String ext = extensionOf(originalName);
+        if (!ALLOWED_ATTACHMENT_EXT.contains(ext)) {
+            log.warn("附件上传失败：类型不允许, filename={}", originalName);
+            throw new BusinessException(ErrorCode.ATTACHMENT_TYPE_NOT_ALLOWED,
+                    "附件类型不允许，仅支持 doc/docx/pdf 及常见图片格式");
+        }
+        long maxBytes = environment.getProperty("app.attachment.max-size-bytes", Long.class, 3145728L);
+        if (file.getSize() > maxBytes) {
+            log.warn("附件上传失败：大小超限, filename={}, size={}, maxBytes={}",
+                    originalName, file.getSize(), maxBytes);
+            throw new BusinessException(ErrorCode.ATTACHMENT_TOO_LARGE, "附件大小不能超过 3M");
+        }
+        return ext;
     }
 
     /**

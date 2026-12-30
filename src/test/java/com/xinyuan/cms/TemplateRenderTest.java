@@ -1,7 +1,11 @@
 package com.xinyuan.cms;
 
 import com.xinyuan.cms.security.AuthContext;
+import com.xinyuan.cms.entity.Contract;
+import com.xinyuan.cms.dto.ContractDTO;
+import com.xinyuan.cms.enums.ContractStatus;
 import com.xinyuan.cms.service.MenuService;
+import com.xinyuan.cms.vo.ContractDetailVO;
 import com.xinyuan.cms.vo.CompanyInvitationVO;
 import com.xinyuan.cms.vo.CompanyMemberVO;
 import com.xinyuan.cms.vo.CompanyVO;
@@ -14,6 +18,8 @@ import org.thymeleaf.spring6.SpringTemplateEngine;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 import org.thymeleaf.web.servlet.JakartaServletWebApplication;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -22,6 +28,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * 轻量模板渲染测试，不启动 Spring 容器与数据库。
@@ -107,6 +114,67 @@ class TemplateRenderTest {
         assertTrue(html.contains("data-message-filter=\"unread\""));
         assertTrue(html.contains("message.js"));
         assertTrue(html.contains("全部标为已读"));
+    }
+
+    @Test
+    void contractEditTemplate_shouldRenderInvoiceSelectionAndUnlinkActions() {
+        Map<String, Object> variables = baseVariables("编辑合同");
+        Contract contract = new Contract();
+        contract.setId(3L);
+        contract.setPartyA("甲方公司");
+        contract.setPartyB("乙方公司");
+        contract.setTotalAmount(new BigDecimal("1200.00"));
+        contract.setContractDate(LocalDate.of(2026, 12, 30));
+        contract.setStatus("INITIAL");
+        ContractDetailVO detail = ContractDetailVO.from(contract, null);
+        ContractDetailVO.InvoiceBrief invoice = new ContractDetailVO.InvoiceBrief();
+        invoice.setId(41L);
+        invoice.setInvoiceNo("NO-41");
+        invoice.setBuyerName("购买方公司");
+        invoice.setSellerName("销售方公司");
+        invoice.setTotalAmount(new BigDecimal("1200.00"));
+        invoice.setInvoiceDate(LocalDateTime.of(2026, 12, 30, 10, 0));
+        detail.setInvoice(invoice);
+        variables.put("editing", true);
+        variables.put("contractId", 3L);
+        variables.put("contract", contract);
+        variables.put("statuses", List.of(ContractStatus.values()));
+        variables.put("detail", detail);
+        variables.put("csrfToken", "csrf-test");
+
+        String html = render("contract/form", variables, "/contracts/3");
+
+        assertTrue(html.contains("更换发票"));
+        assertTrue(html.contains("取消关联"));
+        assertTrue(html.contains("openInvoiceCandidates(3)"));
+        assertTrue(html.contains("unlinkContractInvoice(3)"));
+        assertTrue(html.contains("选择关联发票"));
+        assertTrue(html.contains("价税合计下限"));
+        assertTrue(html.contains("购买方名称"));
+        assertTrue(html.contains("销售方名称"));
+        assertTrue(html.contains("销售方公司"));
+        assertTrue(html.contains("NO-41"));
+    }
+
+    @Test
+    void contractNewTemplate_shouldRenderAttachmentBoxAndStatusSelect() {
+        Map<String, Object> variables = baseVariables("新增合同");
+        ContractDTO contract = new ContractDTO();
+        contract.setStatus("INITIAL");
+        variables.put("editing", false);
+        variables.put("contractId", null);
+        variables.put("contract", contract);
+        variables.put("statuses", List.of(ContractStatus.values()));
+        variables.put("csrfToken", "csrf-test");
+
+        String html = render("contract/form", variables, "/contracts/new");
+
+        assertTrue(html.contains("合同附件（每份合同至多一个）"));
+        assertTrue(html.contains("id=\"newContractAttachment\""));
+        assertTrue(html.contains("合同状态"));
+        assertTrue(html.contains("保存合同时一并上传"));
+        assertEquals(1, html.split("id=\"status\"", -1).length - 1);
+        assertFalse(html.contains("openInvoiceCandidates(3)"));
     }
 
     private Map<String, Object> baseVariables(String pageTitle) {

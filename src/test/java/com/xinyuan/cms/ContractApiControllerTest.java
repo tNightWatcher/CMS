@@ -1,12 +1,16 @@
 package com.xinyuan.cms;
 
 import com.xinyuan.cms.common.BusinessException;
+import com.xinyuan.cms.common.PageResult;
 import com.xinyuan.cms.common.Result;
 import com.xinyuan.cms.controller.api.ContractApiController;
 import com.xinyuan.cms.dto.ContractDTO;
+import com.xinyuan.cms.dto.LinkInvoiceDTO;
 import com.xinyuan.cms.entity.Contract;
 import com.xinyuan.cms.entity.ContractAttachment;
+import com.xinyuan.cms.entity.Invoice;
 import com.xinyuan.cms.service.ContractService;
+import com.xinyuan.cms.service.InvoiceService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -25,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -37,11 +42,13 @@ class ContractApiControllerTest {
 
     @Mock
     private ContractService contractService;
+    @Mock
+    private InvoiceService invoiceService;
 
     private ContractApiController controller() {
         MockEnvironment env = new MockEnvironment();
         env.setProperty("app.attachment.max-size-bytes", "3145728");
-        return new ContractApiController(contractService, env);
+        return new ContractApiController(contractService, invoiceService, env);
     }
 
     @Test
@@ -124,5 +131,79 @@ class ContractApiControllerTest {
 
         assertEquals(0, result.getCode());
         assertEquals(1L, result.getData().getId());
+    }
+
+    @Test
+    void createWithAttachment_shouldDelegateMetadataAndFile() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "contract.pdf", "application/pdf", new byte[16]);
+        Contract created = new Contract();
+        created.setId(55L);
+        created.setStatus("BOTH_SEALED");
+        when(contractService.createWithAttachment(any(ContractDTO.class), eq("contract.pdf"),
+                eq("application/pdf"), any(), eq(16L))).thenReturn(created);
+
+        Result<Contract> result = controller().createWithAttachment("甲方公司", "乙方公司",
+                new BigDecimal("1200.00"), LocalDate.of(2026, 12, 30), "BOTH_SEALED", file);
+
+        assertEquals(0, result.getCode());
+        assertEquals(55L, result.getData().getId());
+        org.mockito.ArgumentCaptor<ContractDTO> dtoCaptor = org.mockito.ArgumentCaptor.forClass(ContractDTO.class);
+        verify(contractService).createWithAttachment(dtoCaptor.capture(), eq("contract.pdf"),
+                eq("application/pdf"), any(), eq(16L));
+        assertEquals("BOTH_SEALED", dtoCaptor.getValue().getStatus());
+        assertEquals("甲方公司", dtoCaptor.getValue().getPartyA());
+    }
+
+    @Test
+    void createWithAttachment_shouldRejectDisallowedFileBeforeCreatingContract() {
+        MockMultipartFile file = new MockMultipartFile("file", "bad.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", new byte[10]);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> controller().createWithAttachment("甲方公司", "乙方公司",
+                        new BigDecimal("100.00"), LocalDate.of(2026, 12, 30), "INITIAL", file));
+
+        assertEquals(41501, ex.getCode());
+        verify(contractService, never()).createWithAttachment(any(), anyString(), anyString(), any(), anyLong());
+    }
+
+    @Test
+    void invoiceCandidates_shouldTrimCompanyFiltersAndDelegate() {
+        Invoice invoice = new Invoice();
+        invoice.setId(9L);
+        invoice.setInvoiceNo("NO-9");
+        when(invoiceService.invoiceCandidates(
+                eq(new BigDecimal("100.00")), eq(new BigDecimal("500.00")),
+                eq("购买方"), eq("销售方"), eq(2), eq(10)))
+                .thenReturn(PageResult.of(java.util.List.of(invoice), 1, 2, 10));
+
+        Result<PageResult<Invoice>> result = controller().invoiceCandidates(
+                new BigDecimal("100.00"), new BigDecimal("500.00"),
+                "  购买方  ", "  销售方  ", 2, 10);
+
+        assertEquals(0, result.getCode());
+        assertEquals("NO-9", result.getData().getList().get(0).getInvoiceNo());
+        verify(invoiceService).invoiceCandidates(
+                eq(new BigDecimal("100.00")), eq(new BigDecimal("500.00")),
+                eq("购买方"), eq("销售方"), eq(2), eq(10));
+    }
+
+    @Test
+    void linkInvoice_shouldDelegateSelectedInvoice() {
+        LinkInvoiceDTO dto = new LinkInvoiceDTO();
+        dto.setInvoiceId(41L);
+
+        Result<Void> result = controller().linkInvoice(3L, dto);
+
+        assertEquals(0, result.getCode());
+        verify(contractService).linkInvoice(3L, 41L);
+    }
+
+    @Test
+    void unlinkInvoice_shouldDelegateToService() {
+        Result<Void> result = controller().unlinkInvoice(3L);
+
+        assertEquals(0, result.getCode());
+        verify(contractService).unlinkInvoice(3L);
     }
 }

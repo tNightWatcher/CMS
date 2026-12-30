@@ -36,6 +36,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doAnswer;
 
 /**
  * 合同服务单元测试。
@@ -101,6 +102,40 @@ class ContractServiceTest {
         BusinessException ex = assertThrows(BusinessException.class, () -> contractService.create(dto));
         assertEquals(40001, ex.getCode());
         verify(contractMapper, never()).insert(any());
+    }
+
+    @Test
+    void createWithAttachment_shouldCreateContractAndUploadFirstAttachmentInOneCall() {
+        ContractDTO dto = new ContractDTO();
+        dto.setPartyA("甲方公司");
+        dto.setPartyB("乙方公司");
+        dto.setTotalAmount(new BigDecimal("1200.00"));
+        dto.setContractDate(LocalDate.of(2026, 12, 30));
+        dto.setStatus("BOTH_SEALED");
+        java.util.concurrent.atomic.AtomicReference<Contract> savedRef =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        doAnswer(invocation -> {
+            Contract saved = invocation.getArgument(0);
+            saved.setId(55L);
+            savedRef.set(saved);
+            return 1;
+        }).when(contractMapper).insert(any(Contract.class));
+        when(contractMapper.selectById(55L)).thenAnswer(invocation -> savedRef.get());
+        when(storageRouter.active()).thenReturn(localStorage);
+        when(attachmentMapper.selectAllByContractId(55L)).thenReturn(java.util.List.of());
+
+        Contract created = contractService.createWithAttachment(dto, "合同附件.pdf", "application/pdf",
+                java.io.InputStream.nullInputStream(), 2048L);
+
+        assertEquals(55L, created.getId());
+        assertEquals("BOTH_SEALED", created.getStatus());
+        org.mockito.ArgumentCaptor<ContractAttachment> attachmentCaptor =
+                org.mockito.ArgumentCaptor.forClass(ContractAttachment.class);
+        verify(attachmentMapper).insert(attachmentCaptor.capture());
+        assertEquals("合同附件.pdf", attachmentCaptor.getValue().getOriginalName());
+        assertEquals("BOTH_SEALED", attachmentCaptor.getValue().getContractStatus());
+        verify(localStorage).store(any(), argThat(key -> key.startsWith("contract/55/BOTH_SEALED_")),
+                eq("application/pdf"), eq(2048L));
     }
 
     @Test
@@ -279,5 +314,75 @@ class ContractServiceTest {
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> contractService.getAttachment(3L));
         assertEquals(40401, ex.getCode());
+    }
+
+    @Test
+    void linkInvoice_shouldReplaceOldInvoiceAndBindNewInvoice() {
+        Contract contract = new Contract();
+        contract.setId(3L);
+        contract.setCompanyId(10L);
+        contract.setInvoiceId(31L);
+        Invoice invoice = new Invoice();
+        invoice.setId(41L);
+        invoice.setCompanyId(10L);
+        when(contractMapper.selectById(3L)).thenReturn(contract);
+        when(invoiceMapper.selectById(41L)).thenReturn(invoice);
+
+        contractService.linkInvoice(3L, 41L);
+
+        verify(invoiceMapper).unbindContract(31L);
+        verify(invoiceMapper).bindContract(41L, 3L);
+        verify(contractMapper).bindInvoice(3L, 41L);
+    }
+
+    @Test
+    void linkInvoice_shouldRejectInvoiceLinkedToAnotherContract() {
+        Contract contract = new Contract();
+        contract.setId(3L);
+        contract.setCompanyId(10L);
+        Invoice invoice = new Invoice();
+        invoice.setId(41L);
+        invoice.setCompanyId(10L);
+        invoice.setContractId(99L);
+        when(contractMapper.selectById(3L)).thenReturn(contract);
+        when(invoiceMapper.selectById(41L)).thenReturn(invoice);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> contractService.linkInvoice(3L, 41L));
+
+        assertEquals(40906, ex.getCode());
+        verify(invoiceMapper, never()).bindContract(anyLong(), anyLong());
+        verify(contractMapper, never()).bindInvoice(anyLong(), anyLong());
+    }
+
+    @Test
+    void linkInvoice_shouldHideInvoiceFromOtherCompany() {
+        Contract contract = new Contract();
+        contract.setId(3L);
+        contract.setCompanyId(10L);
+        Invoice invoice = new Invoice();
+        invoice.setId(41L);
+        invoice.setCompanyId(20L);
+        when(contractMapper.selectById(3L)).thenReturn(contract);
+        when(invoiceMapper.selectById(41L)).thenReturn(invoice);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> contractService.linkInvoice(3L, 41L));
+
+        assertEquals(40401, ex.getCode());
+    }
+
+    @Test
+    void unlinkInvoice_shouldUnbindBothSides() {
+        Contract contract = new Contract();
+        contract.setId(3L);
+        contract.setCompanyId(10L);
+        contract.setInvoiceId(31L);
+        when(contractMapper.selectById(3L)).thenReturn(contract);
+
+        contractService.unlinkInvoice(3L);
+
+        verify(invoiceMapper).unbindContract(31L);
+        verify(contractMapper).unbindInvoice(3L);
     }
 }

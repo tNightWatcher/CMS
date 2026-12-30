@@ -371,6 +371,21 @@ public class InvoiceService {
     }
 
     /**
+     * 合同编辑页的待关联发票候选：按金额、购买方名称、销方名称筛选当前公司发票。
+     * 是否已被其他合同关联由页面对 Invoice.contractId 判断并禁用选择。
+     */
+    public com.xinyuan.cms.common.PageResult<Invoice> invoiceCandidates(
+            BigDecimal totalAmountMin, BigDecimal totalAmountMax, String buyerName, String sellerName,
+            int page, int size) {
+        InvoiceMapper.InvoiceQuery q = new InvoiceMapper.InvoiceQuery();
+        q.setTotalAmountMin(totalAmountMin);
+        q.setTotalAmountMax(totalAmountMax);
+        q.setBuyerName(buyerName);
+        q.setSellerName(sellerName);
+        return page(q, page, size);
+    }
+
+    /**
      * 保存商品明细（批量）。
      */
     public void saveItems(Long invoiceId, String invoiceNo, List<InvoiceItemDTO> items) {

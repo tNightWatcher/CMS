@@ -28,6 +28,7 @@ public class ContractDetailVO {
         private Long id;
         private String invoiceNo;
         private String buyerName;
+        private String sellerName;
         private BigDecimal totalAmount;
         private LocalDateTime invoiceDate;
 
@@ -53,6 +54,14 @@ public class ContractDetailVO {
 
         public void setBuyerName(String buyerName) {
             this.buyerName = buyerName;
+        }
+
+        public String getSellerName() {
+            return sellerName;
+        }
+
+        public void setSellerName(String sellerName) {
+            this.sellerName = sellerName;
         }
 
         public BigDecimal getTotalAmount() {
