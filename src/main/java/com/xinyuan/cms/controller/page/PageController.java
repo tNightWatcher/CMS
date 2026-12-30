@@ -223,6 +223,9 @@ public class PageController {
         model.addAttribute("items", items);
         model.addAttribute("editing", true);
         model.addAttribute("invoiceId", id);
+        model.addAttribute("detail", detail);
+        model.addAttribute("contractStatusLabel",
+                detail.getContract() == null ? "" : ContractStatus.labelOf(detail.getContract().getStatus()));
         prepareShell(model, MenuKey.INVOICE_LIST.getKey(), "编辑发票", "数电发票号码不可修改");
         return "invoice/form";
     }

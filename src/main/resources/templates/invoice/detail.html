@@ -96,10 +96,9 @@
 
     <!-- 发票附件 -->
     <div class="card mb-3">
-        <div class="card-header fw-semibold">发票附件（每张发票至多一个，重复上传覆盖）</div>
+        <div class="card-header fw-semibold">发票附件</div>
         <div class="card-body">
-            <div class="mb-2 small text-muted">仅支持 doc/docx/pdf 及常见图片，大小 ≤ 3M</div>
-            <div th:if="${invoice.attachment != null}" class="attachment-slot mb-2">
+            <div th:if="${invoice.attachment != null}" class="attachment-slot">
                 <div class="small mb-1">
                     <span class="fw-semibold" th:text="${invoice.attachment.originalName}">文件名</span>
                     <span class="text-muted"
@@ -114,18 +113,9 @@
                        th:href="@{/api/invoices/{id}/attachment(id=${invoice.id})}">预览</a>
                     <a class="btn btn-sm btn-outline-secondary"
                        th:href="@{/api/invoices/{id}/attachment(id=${invoice.id}, download=true)}">下载</a>
-                    <button type="button" class="btn btn-sm btn-outline-danger"
-                            th:onclick="deleteInvoiceAttachment([[${invoice.id}]])">删除</button>
                 </div>
             </div>
-            <div th:if="${invoice.attachment == null}" class="text-muted small mb-2">暂无附件</div>
-            <div>
-                <label class="form-label small mb-1"
-                       th:text="${invoice.attachment != null} ? '重新上传（覆盖当前附件）' : '上传附件'">上传附件</label>
-                <input type="file" class="form-control form-control-sm"
-                       accept=".doc,.docx,.pdf,.jpg,.jpeg,.png,.gif,.bmp,.webp"
-                       th:onchange="uploadInvoiceAttachment([[${invoice.id}]], this)">
-            </div>
+            <div th:if="${invoice.attachment == null}" class="text-muted small">暂无附件</div>
         </div>
     </div>
 
@@ -133,10 +123,7 @@
     <div class="card mb-4">
         <div class="card-header fw-semibold">关联合同</div>
         <div class="card-body">
-            <div th:if="${invoice.contract == null}" class="d-flex align-items-center gap-2">
-                <span class="text-muted">未关联合同</span>
-                <button type="button" class="btn btn-sm btn-primary" th:onclick="openContractCandidates([[${invoice.id}]])">关联合同</button>
-            </div>
+            <div th:if="${invoice.contract == null}" class="text-muted">未关联合同</div>
             <div th:if="${invoice.contract != null}">
                 <div class="row g-3 mb-3">
                     <div class="col-12"><div class="text-muted small">甲方</div><div th:text="${invoice.contract.partyA}">-</div></div>
@@ -145,73 +132,7 @@
                     <div class="col-12"><div class="text-muted small">合同日期</div><div th:text="${invoice.contract.contractDate}">-</div></div>
                     <div class="col-12"><div class="text-muted small">合同状态</div><div th:text="${contractStatusLabel}">-</div></div>
                 </div>
-                <div class="d-flex gap-2">
-                    <a data-nav="open" class="btn btn-sm btn-outline-primary" th:href="@{/contracts/{id}(id=${invoice.contract.id})}">查看合同</a>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" th:onclick="openContractCandidates([[${invoice.id}]])">更换关联</button>
-                    <button type="button" class="btn btn-sm btn-outline-danger" th:onclick="unlinkContract([[${invoice.id}]])">取消关联</button>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- 关联合同选择弹窗 -->
-<div class="modal fade" id="contractCandidateModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">选择要关联的合同</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
-            </div>
-            <div class="modal-body">
-                <div class="row g-2 mb-3">
-                    <div class="col-6 col-md-3">
-                        <label class="form-label small">合同总金额下限</label>
-                        <input type="number" step="0.01" class="form-control form-control-sm" id="cand_totalAmountMin">
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="form-label small">合同总金额上限</label>
-                        <input type="number" step="0.01" class="form-control form-control-sm" id="cand_totalAmountMax">
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="form-label small">甲方</label>
-                        <input type="text" class="form-control form-control-sm" id="cand_partyA">
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="form-label small">乙方</label>
-                        <input type="text" class="form-control form-control-sm" id="cand_partyB">
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="form-label small">合同日期起</label>
-                        <input type="date" class="form-control form-control-sm" id="cand_contractDateStart">
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="form-label small">合同日期止</label>
-                        <input type="date" class="form-control form-control-sm" id="cand_contractDateEnd">
-                    </div>
-                    <div class="col-12 col-md-3 d-flex align-items-end">
-                        <button type="button" class="btn btn-primary btn-sm"
-                                th:onclick="loadContractCandidates([[${invoice.id}]], 1)">查询</button>
-                    </div>
-                </div>
-                <div class="table-responsive">
-                    <table class="table table-sm table-bordered align-middle">
-                        <thead>
-                        <tr>
-                            <th>甲方</th>
-                            <th>乙方</th>
-                            <th class="text-end">合同总金额</th>
-                            <th>合同日期</th>
-                            <th>状态</th>
-                            <th class="text-center">操作</th>
-                        </tr>
-                        </thead>
-                        <tbody id="candidateRows"></tbody>
-                    </table>
-                </div>
-                <nav>
-                    <ul class="pagination pagination-sm mb-0" id="candidatePager"></ul>
-                </nav>
+                <a data-nav="open" class="btn btn-sm btn-outline-primary" th:href="@{/contracts/{id}(id=${invoice.contract.id})}">查看合同</a>
             </div>
         </div>
     </div>

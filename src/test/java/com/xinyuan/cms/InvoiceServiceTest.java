@@ -109,6 +109,39 @@ class InvoiceServiceTest {
     }
 
     @Test
+    void createWithAttachment_shouldCreateInvoiceAndUploadFirstAttachment() {
+        InvoiceDTO dto = new InvoiceDTO();
+        dto.setInvoiceNo("NEW-NO-55");
+        dto.setTotalAmount(new BigDecimal("1200.00"));
+        when(invoiceMapper.countByInvoiceNo(10L, "NEW-NO-55")).thenReturn(0L);
+        java.util.concurrent.atomic.AtomicReference<Invoice> savedRef =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        org.mockito.Mockito.doAnswer(invocation -> {
+            Invoice saved = invocation.getArgument(0);
+            saved.setId(55L);
+            savedRef.set(saved);
+            return 1;
+        }).when(invoiceMapper).insert(any(Invoice.class));
+        when(invoiceMapper.selectById(55L)).thenAnswer(invocation -> savedRef.get());
+        when(storageRouter.active()).thenReturn(localStorage);
+        when(invoiceAttachmentMapper.selectByInvoiceId(55L)).thenReturn(null);
+
+        Invoice created = invoiceService.createWithAttachment(dto, "发票附件.pdf", "application/pdf",
+                java.io.InputStream.nullInputStream(), 2048L);
+
+        assertEquals(55L, created.getId());
+        assertEquals("NEW-NO-55", created.getInvoiceNo());
+        org.mockito.ArgumentCaptor<InvoiceAttachment> captor =
+                org.mockito.ArgumentCaptor.forClass(InvoiceAttachment.class);
+        verify(invoiceAttachmentMapper).insert(captor.capture());
+        assertEquals("发票附件.pdf", captor.getValue().getOriginalName());
+        assertEquals(55L, captor.getValue().getInvoiceId());
+        verify(localStorage).store(any(), argThat(key -> key.startsWith("invoice/55/")),
+                eq("application/pdf"), eq(2048L));
+        verify(fileCleanupService).cleanupNewFileOnRollback(eq("local"), anyString());
+    }
+
+    @Test
     void update_shouldRejectChangingInvoiceNo() {
         Invoice existing = new Invoice();
         existing.setId(1L);

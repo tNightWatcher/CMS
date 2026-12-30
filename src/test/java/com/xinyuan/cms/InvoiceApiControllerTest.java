@@ -4,6 +4,7 @@ import com.xinyuan.cms.common.BusinessException;
 import com.xinyuan.cms.common.PageResult;
 import com.xinyuan.cms.common.Result;
 import com.xinyuan.cms.controller.api.InvoiceApiController;
+import com.xinyuan.cms.dto.InvoiceDTO;
 import com.xinyuan.cms.entity.Invoice;
 import com.xinyuan.cms.entity.InvoiceAttachment;
 import com.xinyuan.cms.mapper.InvoiceMapper;
@@ -90,6 +91,40 @@ class InvoiceApiControllerTest {
 
         assertEquals(0, result.getCode());
         assertEquals("NO-1", result.getData().getInvoiceNo());
+    }
+
+    @Test
+    void createWithAttachment_shouldDelegateInvoiceAndFile() throws Exception {
+        InvoiceDTO dto = new InvoiceDTO();
+        dto.setInvoiceNo("NO-55");
+        dto.setSellerName("销售方公司");
+        MockMultipartFile file = new MockMultipartFile("file", "invoice.pdf", "application/pdf", new byte[16]);
+        Invoice created = new Invoice();
+        created.setId(55L);
+        created.setInvoiceNo("NO-55");
+        when(invoiceService.createWithAttachment(eq(dto), eq("invoice.pdf"), eq("application/pdf"),
+                any(), eq(16L))).thenReturn(created);
+
+        Result<Invoice> result = controller().createWithAttachment(dto, file);
+
+        assertEquals(0, result.getCode());
+        assertEquals(55L, result.getData().getId());
+        verify(invoiceService).createWithAttachment(eq(dto), eq("invoice.pdf"), eq("application/pdf"),
+                any(), eq(16L));
+    }
+
+    @Test
+    void createWithAttachment_shouldRejectDisallowedFileBeforeCreatingInvoice() {
+        InvoiceDTO dto = new InvoiceDTO();
+        dto.setInvoiceNo("NO-55");
+        MockMultipartFile file = new MockMultipartFile("file", "bad.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", new byte[10]);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> controller().createWithAttachment(dto, file));
+
+        assertEquals(41501, ex.getCode());
+        verify(invoiceService, never()).createWithAttachment(any(), anyString(), anyString(), any(), anyLong());
     }
 
     @Test

@@ -3,9 +3,13 @@ package com.xinyuan.cms;
 import com.xinyuan.cms.security.AuthContext;
 import com.xinyuan.cms.entity.Contract;
 import com.xinyuan.cms.dto.ContractDTO;
+import com.xinyuan.cms.dto.InvoiceDTO;
+import com.xinyuan.cms.dto.InvoiceItemDTO;
+import com.xinyuan.cms.entity.InvoiceAttachment;
 import com.xinyuan.cms.enums.ContractStatus;
 import com.xinyuan.cms.service.MenuService;
 import com.xinyuan.cms.vo.ContractDetailVO;
+import com.xinyuan.cms.vo.InvoiceDetailVO;
 import com.xinyuan.cms.vo.CompanyInvitationVO;
 import com.xinyuan.cms.vo.CompanyMemberVO;
 import com.xinyuan.cms.vo.CompanyVO;
@@ -175,6 +179,172 @@ class TemplateRenderTest {
         assertTrue(html.contains("保存合同时一并上传"));
         assertEquals(1, html.split("id=\"status\"", -1).length - 1);
         assertFalse(html.contains("openInvoiceCandidates(3)"));
+    }
+
+    @Test
+    void invoiceDetailTemplate_shouldOnlyAllowAttachmentPreviewAndContractView() {
+        Map<String, Object> variables = baseVariables("发票详情");
+        InvoiceDetailVO invoice = new InvoiceDetailVO();
+        invoice.setId(8L);
+        invoice.setInvoiceNo("NO-8");
+        invoice.setSellerName("销售方公司");
+        invoice.setBuyerName("购买方公司");
+        invoice.setTotalAmount(new BigDecimal("1200.00"));
+        invoice.setItems(List.of());
+        InvoiceAttachment attachment = new InvoiceAttachment();
+        attachment.setOriginalName("发票.pdf");
+        attachment.setFileSize(1024L);
+        attachment.setUploadTime(LocalDateTime.of(2026, 12, 31, 0, 0));
+        invoice.setAttachment(attachment);
+        InvoiceDetailVO.ContractBrief contract = new InvoiceDetailVO.ContractBrief();
+        contract.setId(3L);
+        contract.setPartyA("甲方公司");
+        contract.setPartyB("乙方公司");
+        contract.setTotalAmount(new BigDecimal("1200.00"));
+        contract.setContractDate(LocalDate.of(2026, 12, 30));
+        contract.setStatus("INITIAL");
+        invoice.setContract(contract);
+        variables.put("invoice", invoice);
+        variables.put("contractStatusLabel", "未签订");
+
+        String html = render("invoice/detail", variables, "/invoices/8");
+
+        assertTrue(html.contains("发票附件"));
+        assertTrue(html.contains(">预览</a>"));
+        assertTrue(html.contains(">下载</a>"));
+        assertTrue(html.contains("查看合同"));
+        assertFalse(html.contains("上传附件"));
+        assertFalse(html.contains("重新上传"));
+        assertFalse(html.contains("deleteInvoiceAttachment"));
+        assertFalse(html.contains("uploadInvoiceAttachment"));
+        assertFalse(html.contains("openContractCandidates"));
+        assertFalse(html.contains("unlinkContract"));
+        assertFalse(html.contains("更换关联"));
+        assertFalse(html.contains("取消关联"));
+        assertFalse(html.contains("contractCandidateModal"));
+    }
+
+    @Test
+    void invoiceNewAndEditTemplates_shouldUseDetailFieldOrderAndNumberAlignment() {
+        for (boolean editing : new boolean[]{false, true}) {
+            Map<String, Object> variables = baseVariables(editing ? "编辑发票" : "新增发票");
+            InvoiceDTO invoice = new InvoiceDTO();
+            invoice.setInvoiceNo("NO-8");
+            invoice.setIsPositive(Boolean.TRUE);
+            variables.put("invoice", invoice);
+            variables.put("invoiceDateText", "");
+            InvoiceItemDTO item = new InvoiceItemDTO();
+            item.setGoodsName("测试商品");
+            variables.put("items", List.of(item));
+            variables.put("editing", editing);
+            variables.put("csrfToken", "csrf-test");
+            if (editing) {
+                variables.put("invoiceId", 8L);
+                InvoiceDetailVO detail = new InvoiceDetailVO();
+                detail.setAttachment(null);
+                detail.setContract(null);
+                variables.put("detail", detail);
+                variables.put("contractStatusLabel", "");
+            }
+
+            String html = render("invoice/form", variables, editing ? "/invoices/8/edit" : "/invoices/new");
+
+            assertInvoiceFieldOrder(html);
+            assertTrue(html.contains("<th class=\"text-end\">数量</th>"));
+            assertTrue(html.contains("form-control form-control-sm amount text-end"));
+            assertTrue(html.contains("name=\"itemQuantity\""));
+            if (editing) {
+                assertTrue(html.contains("id=\"invoiceAttachmentInput\""));
+                assertTrue(html.contains("uploadInvoiceAttachment(8"));
+                assertTrue(html.contains("deleteInvoiceAttachment(8)"));
+                assertTrue(html.contains("id=\"invoiceContractCard\""));
+                assertTrue(html.contains("openContractCandidates(8)"));
+                assertTrue(html.contains("contractCandidateModal"));
+                assertTrue(html.contains("id=\"newInvoiceAttachment\"") == false);
+            } else {
+                assertTrue(html.contains("id=\"newInvoiceAttachment\""));
+                assertTrue(html.contains("保存发票时一并上传"));
+                assertFalse(html.contains("id=\"invoiceAttachmentInput\""));
+                assertFalse(html.contains("invoiceContractCard"));
+                assertFalse(html.contains("contractCandidateModal"));
+            }
+        }
+    }
+
+    @Test
+    void invoiceEditTemplate_shouldRenderAttachmentActionsAndLinkedContract() {
+        Map<String, Object> variables = baseVariables("编辑发票");
+        InvoiceDTO invoice = new InvoiceDTO();
+        invoice.setInvoiceNo("NO-8");
+        variables.put("invoice", invoice);
+        variables.put("invoiceDateText", "");
+        variables.put("items", List.of());
+        variables.put("editing", true);
+        variables.put("invoiceId", 8L);
+        variables.put("csrfToken", "csrf-test");
+
+        InvoiceDetailVO detail = new InvoiceDetailVO();
+        InvoiceAttachment attachment = new InvoiceAttachment();
+        attachment.setOriginalName("原始发票.pdf");
+        attachment.setFileSize(2048L);
+        attachment.setUploadTime(LocalDateTime.of(2026, 12, 31, 0, 30));
+        detail.setAttachment(attachment);
+        InvoiceDetailVO.ContractBrief contract = new InvoiceDetailVO.ContractBrief();
+        contract.setId(3L);
+        contract.setPartyA("甲方公司");
+        contract.setPartyB("乙方公司");
+        contract.setTotalAmount(new BigDecimal("1200.00"));
+        contract.setContractDate(LocalDate.of(2026, 12, 30));
+        contract.setStatus("ONE_SEALED");
+        detail.setContract(contract);
+        variables.put("detail", detail);
+        variables.put("contractStatusLabel", "单方签订");
+
+        String html = render("invoice/form", variables, "/invoices/8/edit");
+
+        assertTrue(html.contains("原始发票.pdf"));
+        assertTrue(html.contains("重新上传（覆盖当前附件）"));
+        assertTrue(html.contains("uploadInvoiceAttachment(8"));
+        assertTrue(html.contains("deleteInvoiceAttachment(8)"));
+        assertTrue(html.contains("甲方公司"));
+        assertTrue(html.contains("乙方公司"));
+        assertTrue(html.contains("单方签订"));
+        assertTrue(html.contains("href=\"/contracts/3\""));
+        assertTrue(html.contains("openContractCandidates(8)"));
+        assertTrue(html.contains("更换关联"));
+        assertTrue(html.contains("取消关联"));
+        assertTrue(html.contains("contractCandidateModal"));
+    }
+
+    private void assertInvoiceFieldOrder(String html) {
+        List<String> orderedSnippets = List.of(
+                "<label class=\"form-label required\">数电发票号码</label>",
+                "<label class=\"form-label\">发票代码</label>",
+                "<label class=\"form-label\">发票号码</label>",
+                "<label class=\"form-label\">销方名称</label>",
+                "<label class=\"form-label\">销方识别号</label>",
+                "<label class=\"form-label\">购买方名称</label>",
+                "<label class=\"form-label\">购方识别号</label>",
+                "<label class=\"form-label\">开票日期</label>",
+                "<label class=\"form-label\">发票来源</label>",
+                "<label class=\"form-label\">发票票种</label>",
+                "<label class=\"form-label\">发票状态</label>",
+                "<label class=\"form-label\">是否正数发票</label>",
+                "<label class=\"form-label\">发票风险等级</label>",
+                "<label class=\"form-label\">开票人</label>",
+                "<label class=\"form-label\">备注</label>",
+                ">金额信息<",
+                "<label class=\"form-label\">金额（不含税）</label>",
+                "<label class=\"form-label\">税额</label>",
+                "<label class=\"form-label\">价税合计</label>",
+                ">商品明细<"
+        );
+        int previous = -1;
+        for (String snippet : orderedSnippets) {
+            int current = html.indexOf(snippet);
+            assertTrue(current > previous, "字段顺序不一致或缺失: " + snippet);
+            previous = current;
+        }
     }
 
     private Map<String, Object> baseVariables(String pageTitle) {

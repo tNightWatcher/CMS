@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -127,9 +128,30 @@ public class InvoiceApiController {
     /**
      * 1.3 手动新增发票。
      */
-    @PostMapping
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public Result<Invoice> create(@Valid @RequestBody InvoiceDTO dto) {
         return Result.ok(invoiceService.create(dto));
+    }
+
+    /**
+     * 1.3.1 新增发票并同时上传首个附件（新增发票页选择文件时使用）。
+     * 发票、商品明细、附件在同一事务中，任一失败整体回滚。
+     */
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Result<Invoice> createWithAttachment(@Valid @RequestPart("invoice") InvoiceDTO dto,
+                                                @RequestPart("file") MultipartFile file) {
+        String ext = validateAttachmentFile(file);
+        String originalName = file.getOriginalFilename();
+        String contentType = CONTENT_TYPES.getOrDefault(ext, file.getContentType());
+        try (InputStream in = file.getInputStream()) {
+            return Result.ok(invoiceService.createWithAttachment(
+                    dto, originalName, contentType, in, file.getSize()));
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("新增发票并保存附件失败, filename={}", originalName, e);
+            throw new BusinessException(ErrorCode.STORAGE_ERROR, "附件保存失败: " + e.getMessage());
+        }
     }
 
     /**
@@ -203,22 +225,8 @@ public class InvoiceApiController {
     @PostMapping("/{id}/attachment")
     public Result<InvoiceAttachment> uploadAttachment(@PathVariable Long id,
                                                       @RequestParam("file") MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择要上传的附件");
-        }
+        String ext = validateAttachmentFile(file);
         String originalName = file.getOriginalFilename();
-        String ext = extensionOf(originalName);
-        if (!ALLOWED_ATTACHMENT_EXT.contains(ext)) {
-            log.warn("发票附件上传失败：类型不允许, invoiceId={}, filename={}", id, originalName);
-            throw new BusinessException(ErrorCode.ATTACHMENT_TYPE_NOT_ALLOWED,
-                    "附件类型不允许，仅支持 doc/docx/pdf 及常见图片格式");
-        }
-        long maxBytes = environment.getProperty("app.attachment.max-size-bytes", Long.class, 3145728L);
-        if (file.getSize() > maxBytes) {
-            log.warn("发票附件上传失败：大小超限, invoiceId={}, size={}, maxBytes={}",
-                    id, file.getSize(), maxBytes);
-            throw new BusinessException(ErrorCode.ATTACHMENT_TOO_LARGE, "附件大小不能超过 3M");
-        }
         String contentType = CONTENT_TYPES.getOrDefault(ext, file.getContentType());
         try (InputStream in = file.getInputStream()) {
             InvoiceAttachment attachment = invoiceService.uploadAttachment(
@@ -230,6 +238,26 @@ public class InvoiceApiController {
             log.error("发票附件保存失败, invoiceId={}, filename={}", id, originalName, e);
             throw new BusinessException(ErrorCode.STORAGE_ERROR, "附件保存失败: " + e.getMessage());
         }
+    }
+
+    private String validateAttachmentFile(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择要上传的附件");
+        }
+        String originalName = file.getOriginalFilename();
+        String ext = extensionOf(originalName);
+        if (!ALLOWED_ATTACHMENT_EXT.contains(ext)) {
+            log.warn("发票附件上传失败：类型不允许, filename={}", originalName);
+            throw new BusinessException(ErrorCode.ATTACHMENT_TYPE_NOT_ALLOWED,
+                    "附件类型不允许，仅支持 doc/docx/pdf 及常见图片格式");
+        }
+        long maxBytes = environment.getProperty("app.attachment.max-size-bytes", Long.class, 3145728L);
+        if (file.getSize() > maxBytes) {
+            log.warn("发票附件上传失败：大小超限, filename={}, size={}, maxBytes={}",
+                    originalName, file.getSize(), maxBytes);
+            throw new BusinessException(ErrorCode.ATTACHMENT_TOO_LARGE, "附件大小不能超过 3M");
+        }
+        return ext;
     }
 
     /**

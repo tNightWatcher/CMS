@@ -36,20 +36,20 @@
                         <input type="text" class="form-control" name="invoiceNumber" th:value="${invoice.invoiceNumber}">
                     </div>
                     <div class="col-12">
-                        <label class="form-label">销方识别号</label>
-                        <input type="text" class="form-control" name="sellerTaxNo" th:value="${invoice.sellerTaxNo}">
-                    </div>
-                    <div class="col-12">
                         <label class="form-label">销方名称</label>
                         <input type="text" class="form-control" name="sellerName" th:value="${invoice.sellerName}">
                     </div>
                     <div class="col-12">
-                        <label class="form-label">购方识别号</label>
-                        <input type="text" class="form-control" name="buyerTaxNo" th:value="${invoice.buyerTaxNo}">
+                        <label class="form-label">销方识别号</label>
+                        <input type="text" class="form-control" name="sellerTaxNo" th:value="${invoice.sellerTaxNo}">
                     </div>
                     <div class="col-12">
                         <label class="form-label">购买方名称</label>
                         <input type="text" class="form-control" name="buyerName" th:value="${invoice.buyerName}">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">购方识别号</label>
+                        <input type="text" class="form-control" name="buyerTaxNo" th:value="${invoice.buyerTaxNo}">
                     </div>
                     <div class="col-12">
                         <label class="form-label">开票日期</label>
@@ -79,6 +79,14 @@
                         <label class="form-label">发票风险等级</label>
                         <input type="text" class="form-control" name="riskLevel" th:value="${invoice.riskLevel}">
                     </div>
+                    <div class="col-12">
+                        <label class="form-label">开票人</label>
+                        <input type="text" class="form-control" name="issuer" th:value="${invoice.issuer}">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">备注</label>
+                        <input type="text" class="form-control" name="remark" th:value="${invoice.remark}">
+                    </div>
                 </div>
             </div>
         </div>
@@ -99,14 +107,6 @@
                         <label class="form-label">价税合计</label>
                         <input type="number" step="0.01" class="form-control" name="totalAmount" th:value="${invoice.totalAmount}">
                     </div>
-                    <div class="col-12">
-                        <label class="form-label">开票人</label>
-                        <input type="text" class="form-control" name="issuer" th:value="${invoice.issuer}">
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label">备注</label>
-                        <input type="text" class="form-control" name="remark" th:value="${invoice.remark}">
-                    </div>
                 </div>
             </div>
         </div>
@@ -124,11 +124,11 @@
                         <th>货物或应税劳务名称</th>
                         <th>规格型号</th>
                         <th>单位</th>
-                        <th>数量</th>
-                        <th>单价</th>
-                        <th>金额</th>
+                        <th class="text-end">数量</th>
+                        <th class="text-end">单价</th>
+                        <th class="text-end">金额</th>
                         <th>税率</th>
-                        <th>税额</th>
+                        <th class="text-end">税额</th>
                         <th class="text-center">操作</th>
                     </tr>
                     </thead>
@@ -138,14 +138,14 @@
                         <td><input type="text" class="form-control form-control-sm" name="itemGoodsName" th:value="${it.goodsName}"></td>
                         <td><input type="text" class="form-control form-control-sm" name="itemSpecModel" th:value="${it.specModel}"></td>
                         <td><input type="text" class="form-control form-control-sm" name="itemUnit" style="width:70px" th:value="${it.unit}"></td>
-                        <td><input type="number" step="0.01" class="form-control form-control-sm" name="itemQuantity"
+                        <td><input type="number" step="0.01" class="form-control form-control-sm amount text-end" name="itemQuantity"
                                    th:value="${it.quantity != null} ? ${#numbers.formatDecimal(it.quantity, 1, 2)} : null"></td>
-                        <td><input type="number" step="any" class="form-control form-control-sm" name="itemUnitPrice"
+                        <td><input type="number" step="any" class="form-control form-control-sm amount text-end" name="itemUnitPrice"
                                    th:value="${it.unitPrice}"></td>
-                        <td><input type="number" step="0.01" class="form-control form-control-sm" name="itemAmount"
+                        <td><input type="number" step="0.01" class="form-control form-control-sm amount text-end" name="itemAmount"
                                    th:value="${it.amount != null} ? ${#numbers.formatDecimal(it.amount, 1, 2)} : null"></td>
                         <td><input type="text" class="form-control form-control-sm" name="itemTaxRate" style="width:70px" th:value="${it.taxRate}"></td>
-                        <td><input type="number" step="0.01" class="form-control form-control-sm" name="itemTaxAmount"
+                        <td><input type="number" step="0.01" class="form-control form-control-sm amount text-end" name="itemTaxAmount"
                                    th:value="${it.taxAmount != null} ? ${#numbers.formatDecimal(it.taxAmount, 1, 2)} : null"></td>
                         <td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger" onclick="removeInvoiceItemRow(this)">删除</button></td>
                     </tr>
@@ -154,12 +154,162 @@
             </div>
         </div>
 
+        <th:block th:if="${!editing}">
+            <!-- 新增时的发票附件：保存发票的同时上传 -->
+            <div class="card mb-4">
+                <div class="card-header fw-semibold">发票附件（每张发票至多一个）</div>
+                <div class="card-body">
+                    <div class="mb-2 small text-muted">仅支持 doc/docx/pdf 及常见图片，大小 ≤ 3M。保存发票时一并上传；不选择文件则仅保存发票。</div>
+                    <input type="file" class="form-control form-control-sm" id="newInvoiceAttachment" name="file"
+                           accept=".doc,.docx,.pdf,.jpg,.jpeg,.png,.gif,.bmp,.webp">
+                </div>
+            </div>
+        </th:block>
+
+        <th:block th:if="${editing}">
+            <!-- 发票附件：上传、覆盖、删除在当前页面即时完成 -->
+            <div class="card mb-3">
+                <div class="card-header fw-semibold">发票附件（每张发票至多一个，重复上传覆盖）</div>
+                <div class="card-body">
+                    <div class="mb-2 small text-muted">仅支持 doc/docx/pdf 及常见图片，大小 ≤ 3M。选择文件后立即上传。</div>
+                    <div id="invoiceAttachmentCurrent" class="attachment-slot mb-2"
+                         th:classappend="${detail.attachment == null} ? 'd-none' : ''">
+                        <div class="small mb-1">
+                            <span class="fw-semibold" id="invoiceAttachmentName"
+                                  th:text="${detail.attachment != null ? detail.attachment.originalName : ''}">文件名</span>
+                            <span class="text-muted" id="invoiceAttachmentSize"
+                                  th:text="${detail.attachment != null and detail.attachment.fileSize != null ? '　' + detail.attachment.fileSize / 1024 + ' KB' : ''}"></span>
+                            <span class="text-muted" id="invoiceAttachmentTime"
+                                  th:text="${detail.attachment != null and detail.attachment.uploadTime != null ? '　上传于 ' + detail.attachment.uploadTime : ''}"></span>
+                        </div>
+                        <div class="d-flex flex-wrap gap-1">
+                            <a class="btn btn-sm btn-outline-primary" target="_blank" id="invoiceAttachmentPreview"
+                               th:href="@{/api/invoices/{id}/attachment(id=${invoiceId})}">预览</a>
+                            <a class="btn btn-sm btn-outline-secondary" id="invoiceAttachmentDownload"
+                               th:href="@{/api/invoices/{id}/attachment(id=${invoiceId}, download=true)}">下载</a>
+                            <button type="button" class="btn btn-sm btn-outline-danger" id="invoiceAttachmentDelete"
+                                    th:onclick="deleteInvoiceAttachment([[${invoiceId}]])">删除</button>
+                        </div>
+                    </div>
+                    <div id="invoiceAttachmentEmpty" class="text-muted small mb-2"
+                         th:classappend="${detail.attachment != null} ? 'd-none' : ''">暂无附件</div>
+                    <div>
+                        <label class="form-label small mb-1" for="invoiceAttachmentInput"
+                               id="invoiceAttachmentUploadLabel"
+                               th:text="${detail.attachment != null} ? '重新上传（覆盖当前附件）' : '上传附件'">上传附件</label>
+                        <input type="file" class="form-control form-control-sm" id="invoiceAttachmentInput"
+                               accept=".doc,.docx,.pdf,.jpg,.jpeg,.png,.gif,.bmp,.webp"
+                               th:onchange="uploadInvoiceAttachment([[${invoiceId}]], this)">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 关联合同：关联、更换、取消关联在当前页面即时完成 -->
+            <div class="card mb-4" id="invoiceContractCard">
+                <div class="card-header fw-semibold">关联合同</div>
+                <div class="card-body">
+                    <div id="invoiceContractEmpty" class="d-flex align-items-center gap-2"
+                         th:classappend="${detail.contract != null} ? 'd-none' : ''">
+                        <span class="text-muted">未关联合同</span>
+                        <button type="button" class="btn btn-sm btn-primary"
+                                th:onclick="openContractCandidates([[${invoiceId}]])">关联合同</button>
+                    </div>
+                    <div id="invoiceContractLinked" th:classappend="${detail.contract == null} ? 'd-none' : ''">
+                        <div class="row g-3 mb-3">
+                            <div class="col-12"><div class="text-muted small">甲方</div>
+                                <div id="invoiceContractPartyA" th:text="${detail.contract != null ? detail.contract.partyA : '-'}">-</div></div>
+                            <div class="col-12"><div class="text-muted small">乙方</div>
+                                <div id="invoiceContractPartyB" th:text="${detail.contract != null ? detail.contract.partyB : '-'}">-</div></div>
+                            <div class="col-12"><div class="text-muted small">合同总金额</div>
+                                <div class="text-start" id="invoiceContractTotalAmount" th:text="${detail.contract != null ? detail.contract.totalAmount : '-'}">-</div></div>
+                            <div class="col-12"><div class="text-muted small">合同日期</div>
+                                <div id="invoiceContractDate" th:text="${detail.contract != null ? detail.contract.contractDate : '-'}">-</div></div>
+                            <div class="col-12"><div class="text-muted small">合同状态</div>
+                                <div id="invoiceContractStatus" th:text="${detail.contract != null ? contractStatusLabel : '-'}">-</div></div>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a data-nav="open" class="btn btn-sm btn-outline-primary" id="invoiceContractView"
+                               th:href="@{/contracts/{id}(id=${detail.contract != null ? detail.contract.id : 0})}">查看合同</a>
+                            <button type="button" class="btn btn-sm btn-outline-secondary"
+                                    th:onclick="openContractCandidates([[${invoiceId}]])">更换关联</button>
+                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                    th:onclick="unlinkContract([[${invoiceId}]])">取消关联</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </th:block>
+
         <div class="d-flex gap-2 mb-4">
             <button type="submit" class="btn btn-primary" th:text="${editing} ? '保存修改' : '保存'">保存</button>
             <a class="btn btn-outline-secondary" th:href="@{/invoices}">取消</a>
         </div>
     </form>
 </div>
+
+<th:block th:if="${editing}">
+    <!-- 关联合同选择弹窗 -->
+    <div class="modal fade" id="contractCandidateModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">选择要关联的合同</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small">合同总金额下限</label>
+                            <input type="number" step="0.01" class="form-control form-control-sm" id="cand_totalAmountMin">
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small">合同总金额上限</label>
+                            <input type="number" step="0.01" class="form-control form-control-sm" id="cand_totalAmountMax">
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small">甲方</label>
+                            <input type="text" class="form-control form-control-sm" id="cand_partyA">
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small">乙方</label>
+                            <input type="text" class="form-control form-control-sm" id="cand_partyB">
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small">合同日期起</label>
+                            <input type="date" class="form-control form-control-sm" id="cand_contractDateStart">
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small">合同日期止</label>
+                            <input type="date" class="form-control form-control-sm" id="cand_contractDateEnd">
+                        </div>
+                        <div class="col-12 col-md-3 d-flex align-items-end">
+                            <button type="button" class="btn btn-primary btn-sm"
+                                    th:onclick="loadContractCandidates([[${invoiceId}]], 1)">查询</button>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered align-middle">
+                            <thead>
+                            <tr>
+                                <th>甲方</th>
+                                <th>乙方</th>
+                                <th class="text-end">合同总金额</th>
+                                <th>合同日期</th>
+                                <th>状态</th>
+                                <th class="text-center">操作</th>
+                            </tr>
+                            </thead>
+                            <tbody id="candidateRows"></tbody>
+                        </table>
+                    </div>
+                    <nav>
+                        <ul class="pagination pagination-sm mb-0" id="candidatePager"></ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+</th:block>
 
 <div id="toastContainer" class="position-fixed top-0 end-0 p-3" style="z-index:1080; max-width:360px;"></div>
 <th:block th:replace="~{fragments/scripts :: scripts}"></th:block>

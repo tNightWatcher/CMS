@@ -182,6 +182,17 @@ public class InvoiceService {
     }
 
     /**
+     * 新增发票并同时保存首个附件。发票、明细、附件同一事务，附件失败则整体回滚。
+     */
+    @Transactional
+    public Invoice createWithAttachment(InvoiceDTO dto, String originalName, String contentType,
+                                        InputStream inputStream, long size) {
+        Invoice invoice = create(dto);
+        uploadAttachment(invoice.getId(), originalName, contentType, inputStream, size);
+        return invoice;
+    }
+
+    /**
      * 编辑发票：数电发票号码不可修改，其余字段可改；商品明细整体替换。
      */
     @Transactional
