@@ -23,7 +23,7 @@
 - **发票管理**：列表多条件查询、详情（含商品明细）、手动新增 / 编辑 / 删除、批量导入 Excel（`.xls` / `.xlsx`）；新增页可上传发票附件，编辑页可上传/覆盖/删除发票附件并关联/更换/取消关联合同，详情页只读预览下载
 - **合同管理**：列表多条件查询、新增 / 编辑（手动填写）/ 删除、合同附件上传与预览；新增页可选择合同状态并在保存合同的同时上传首个附件；编辑页同步展示合同附件框与关联发票框
 - **合同状态与附件**：`INITIAL`（未签订）/ `ONE_SEALED`（单方签订）/ `BOTH_SEALED`（双方签订）；每份合同至多一个附件，重复上传覆盖（≤ 3M，支持 doc/docx/pdf 及常见图片）
-- **合同 - 发票 1:1 关联**：发票编辑页和合同编辑页都可关联 / 更换 / 取消关联；发票详情页仅查看，合同编辑页可选发票并按价税合计、购买方名称、销售方名称筛选
+- **合同 - 发票关联（模型 A 单中心星形互斥）**：支持 1:1、一个合同多张发票或一张发票多份合同；多张发票只能属于同一合同，多份合同只能属于同一发票，禁止形成多对多中心相连。关联状态按整组金额判定：未关联 / 部分关联 / 全部关联，列表页同步三种筛选；金额为空或 0 禁止关联，负数允许。
 - **文件存储可切换**：本地磁盘（默认）或阿里云 OSS，通过配置开关切换，历史附件按各自记录的存储方式读取
 - **文件一致性补偿**：新文件写入成功、数据库提交后才清理旧文件；事务回滚清理新文件；删除失败写入 `file_cleanup_task` 定时重试
 
@@ -56,8 +56,8 @@
 │   │   └── CmsApplication.java
 │   ├── src/main/resources/
 │   │   ├── application.properties
-│   │   ├── db/schema.sql        # 建表脚本（11 张表）
-│   │   ├── db/upgrade-*.sql     # 已有库升级脚本（个人信息/公司协作/消息中心/文件一致性）
+│   │   ├── db/schema.sql        # 建表脚本（12 张表 + 1 个关联状态视图）
+│   │   ├── db/upgrade-*.sql     # 已有库升级脚本（个人信息/公司协作/消息中心/文件一致性/多对多关联）
 │   │   ├── mapper/*.xml         # MyBatis XML
 │   │   ├── templates/           # Thymeleaf 页面（auth / profile / company / message / invoice / contract / fragments）
 │   │   └── static/              # css / js / favicon / 100 个内置默认头像
@@ -93,6 +93,7 @@ CREATE DATABASE cms DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 2. `cms/src/main/resources/db/upgrade-company-collaboration.sql`：创建公司/成员/邀请表，为每个旧用户创建默认公司，并把原 `user_id` 下的发票、合同迁移到默认公司。
 3. `cms/src/main/resources/db/upgrade-message-center.sql`：创建通用消息表，并将已有公司邀请补录为消息。
 4. `cms/src/main/resources/db/upgrade-file-consistency.sql`：创建文件清理补偿任务表。
+5. `cms/src/main/resources/db/upgrade-contract-invoice-star.sql`：创建合同-发票多对多关联表与状态视图，迁移有效旧一对一关联，异常旧关联写入 `contract_invoice_migration_issue` 待处理。
 
 ### 3. 配置环境变量
 
@@ -222,31 +223,31 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/api/invoices` | 列表多条件查询（AND 叠加），默认分页 1/20 |
-| GET | `/api/invoices/{id}` | 详情（含商品明细、关联合同） |
+| GET | `/api/invoices/{id}` | 详情（含商品明细、关联合同列表、关联状态） |
 | POST | `/api/invoices` | 手动新增（JSON）；`multipart/form-data` 时用 `invoice`（JSON）和 `file` 同时创建发票并上传首个附件，同一事务 |
 | PUT | `/api/invoices/{id}` | 编辑（数电发票号码不可修改） |
-| DELETE | `/api/invoices/{id}` | 删除（已关联合同自动解绑，删除明细） |
+| DELETE | `/api/invoices/{id}` | 删除（移除全部合同关联，删除明细） |
 | POST | `/api/invoices/import` | 批量导入 Excel（`.xls` / `.xlsx`） |
-| PUT | `/api/invoices/{id}/contract` | 关联合同（1:1） |
-| DELETE | `/api/invoices/{id}/contract` | 取消关联合同 |
-| GET | `/api/invoices/contract-candidates` | 可选合同列表（关联选择弹窗） |
+| PUT | `/api/invoices/{id}/contract` | 发票侧添加一份合同关联，请求体 `{ "contractId": ... }`，按模型 A 校验 |
+| DELETE | `/api/invoices/{id}/contract/{contractId}` | 移除指定合同关联 |
+| GET | `/api/invoices/contract-candidates` | 合同候选列表（需 `currentInvoiceId`，返回 `alreadyLinked`、`selectable`、`unavailableReason`） |
 
 合同接口（`/api/contracts`，需登录）：
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/api/contracts` | 列表多条件查询（AND 叠加） |
-| GET | `/api/contracts/{id}` | 详情（含附件、关联发票） |
+| GET | `/api/contracts/{id}` | 详情（含附件、关联发票列表、关联状态） |
 | POST | `/api/contracts` | 新增（JSON）；使用 `multipart/form-data` 时可同时传 `file` 上传首个附件，合同与附件同一事务 |
 | PUT | `/api/contracts/{id}` | 编辑（允许任意状态切换 / 回退） |
-| DELETE | `/api/contracts/{id}` | 删除（已关联发票自动解绑，同时删除附件） |
+| DELETE | `/api/contracts/{id}` | 删除（移除全部发票关联，同时删除附件） |
 | POST | `/api/contracts/{id}/attachment` | 上传附件（每份合同至多一个，重复上传覆盖） |
 | GET | `/api/contracts/{id}/attachment` | 下载 / 预览（`?download=true` 强制下载） |
 | DELETE | `/api/contracts/{id}/attachment` | 删除附件 |
 | GET | `/api/contracts/statuses` | 合同状态枚举 |
-| GET | `/api/contracts/invoice-candidates` | 合同编辑页待关联发票候选，支持 `totalAmountMin`、`totalAmountMax`、`buyerName`、`sellerName`、`page`、`size` |
-| PUT | `/api/contracts/{id}/invoice` | 合同侧选择发票关联；已有旧发票时替换，请求体 `{ "invoiceId": ... }` |
-| DELETE | `/api/contracts/{id}/invoice` | 合同侧取消关联发票 |
+| GET | `/api/contracts/invoice-candidates` | 合同编辑页发票候选，支持 `totalAmountMin`、`totalAmountMax`、`buyerName`、`sellerName`、`currentContractId`、`page`、`size` |
+| PUT | `/api/contracts/{id}/invoice` | 合同侧添加一张发票关联，请求体 `{ "invoiceId": ... }`，按模型 A 校验 |
+| DELETE | `/api/contracts/{id}/invoice/{invoiceId}` | 移除指定发票关联 |
 
 公司与权限接口（`/api/companies`，需登录）：
 
@@ -315,6 +316,8 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 | 40905 | 手机号已被其他账号使用 |
 | 40301 | 无权限执行该操作（如普通成员管理公司） |
 | 40302 | CSRF 令牌无效或已过期，请刷新页面 |
+| 40907 | 关联金额为空或为 0，禁止关联 |
+| 40908 | 不满足单中心星形关联规则 |
 | 42901 | 登录失败次数过多，请稍后重试 |
 | 41301 | 附件超过 3M / 头像超过 1MB 限制 |
 | 41501 | 附件类型不允许 |
@@ -326,9 +329,11 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 
 | 表名 | 说明 |
 | --- | --- |
-| `invoice` | 发票主表（一行一张发票，`company_id + invoice_no` 唯一，`contract_id` 唯一） |
+| `invoice` | 发票主表（一行一张发票，`company_id + invoice_no` 唯一） |
 | `invoice_item` | 发票商品明细子表（一行一个商品） |
-| `contract` | 合同表（`company_id` 归属公司，`invoice_id` 唯一） |
+| `contract` | 合同表（`company_id` 归属公司） |
+| `contract_invoice_relation` | 合同-发票关联表（`company_id`、`contract_id`、`invoice_id`，合同+发票唯一；不保存派生状态） |
+| `v_contract_invoice_association` | 关联状态视图（单中心星形组统一状态：`UNLINKED` / `PARTIAL` / `FULL`） |
 | `invoice_attachment` | 发票附件表（`invoice_id` 唯一，每张发票至多一个） |
 | `contract_attachment` | 合同附件表（`contract_id` 唯一，每份合同至多一个） |
 | `sys_user` | 系统用户表（`username`、`phone` 唯一，`password_hash` 为 BCrypt，含随机默认头像或上传头像信息） |
@@ -338,7 +343,7 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 | `user_message` | 用户站内消息（通用类型、标题内容、关联业务、已读时间等），当前承载收到的公司邀请 |
 | `file_cleanup_task` | 文件一致性补偿任务（数据库提交后待删除但暂时删除失败的旧文件） |
 
-详细字段与索引见 `docs/设计/2026-12-17-数据库表结构设计.md`。
+基础字段与索引见 `docs/设计/2026-12-17-数据库表结构设计.md`；合同-发票多对多关联表、状态视图与旧数据迁移见 `docs/设计/2026-12-31-合同发票模型A关联.md`。
 
 ## 开发规范（摘要）
 
@@ -363,4 +368,5 @@ logging.level.com.xinyuan.cms.mapper=DEBUG   # 仅开发期
 - 新增合同页合同附件：`docs/设计/2026-12-30-新增合同页合同附件.md`
 - 发票页面只读与格式统一：`docs/设计/2026-12-31-发票页面只读与格式统一.md`
 - 发票新增/编辑页附件与合同关联：`docs/设计/2026-12-31-发票新增编辑页附件与合同关联.md`
+- 合同-发票多对多（模型 A）关联：`docs/设计/2026-12-31-合同发票模型A关联.md`
 - 项目约定：`cms/AGENTS.md`

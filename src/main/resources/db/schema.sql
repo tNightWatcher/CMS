@@ -29,13 +29,11 @@ CREATE TABLE IF NOT EXISTS `invoice` (
     `risk_level`      VARCHAR(32)     DEFAULT NULL COMMENT '发票风险等级',
     `issuer`          VARCHAR(64)     DEFAULT NULL COMMENT '开票人',
     `remark`          VARCHAR(1000)   DEFAULT NULL COMMENT '备注',
-    `contract_id`     BIGINT UNSIGNED DEFAULT NULL COMMENT '同公司关联合同 ID（可空，唯一）',
     `company_id`      BIGINT UNSIGNED NOT NULL COMMENT '所属公司 ID（数据隔离）',
     `create_time`     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time`     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_invoice_company_no` (`company_id`, `invoice_no`),
-    UNIQUE KEY `uk_invoice_contract` (`contract_id`),
     KEY `idx_invoice_company` (`company_id`),
     KEY `idx_invoice_date` (`invoice_date`),
     KEY `idx_buyer_name` (`buyer_name`),
@@ -95,12 +93,10 @@ CREATE TABLE IF NOT EXISTS `contract` (
     `total_amount`  DECIMAL(18,2)   NOT NULL COMMENT '合同总金额',
     `contract_date` DATE            NOT NULL COMMENT '合同日期（签订日期）',
     `status`        VARCHAR(32)     NOT NULL DEFAULT 'INITIAL' COMMENT '合同状态：INITIAL/ONE_SEALED/BOTH_SEALED',
-    `invoice_id`    BIGINT UNSIGNED DEFAULT NULL COMMENT '关联发票 ID（可空，唯一）',
     `company_id`    BIGINT UNSIGNED NOT NULL COMMENT '所属公司 ID（数据隔离）',
     `create_time`   DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建日期',
     `update_time`   DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uk_contract_invoice` (`invoice_id`),
     KEY `idx_contract_company` (`company_id`),
     KEY `idx_contract_party_a` (`party_a`),
     KEY `idx_contract_party_b` (`party_b`),
@@ -108,6 +104,52 @@ CREATE TABLE IF NOT EXISTS `contract` (
     KEY `idx_contract_total_amount` (`total_amount`),
     KEY `idx_contract_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='合同表';
+
+-- ------------------------------------------------------------
+-- 3.1 合同-发票关联表（模型 A：单中心星形互斥，可 1:1 / 1 合同多发票 / 1 发票多合同）
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `contract_invoice_relation` (
+    `id`           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `company_id`   BIGINT UNSIGNED NOT NULL COMMENT '所属公司 ID（数据隔离，关联双方必须一致）',
+    `contract_id`  BIGINT UNSIGNED NOT NULL COMMENT '合同 ID',
+    `invoice_id`   BIGINT UNSIGNED NOT NULL COMMENT '发票 ID',
+    `create_time`  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建立关联时间',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_relation_contract_invoice` (`contract_id`, `invoice_id`),
+    KEY `idx_relation_company` (`company_id`),
+    KEY `idx_relation_invoice` (`invoice_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='合同-发票关联关系（不保存派生状态）';
+
+-- 关联组统一状态视图：
+-- 单中心星形组以中心为判定单位；关联金额不一致时整组记录均为 PARTIAL。
+CREATE OR REPLACE VIEW `v_contract_invoice_association` AS
+SELECT
+    r.`company_id`,
+    r.`contract_id`,
+    r.`invoice_id`,
+    CASE
+        WHEN cagg.`invoice_count` >= 2 THEN
+            CASE WHEN c.`total_amount` = cagg.`invoice_sum` THEN 'FULL' ELSE 'PARTIAL' END
+        WHEN iagg.`contract_count` >= 2 THEN
+            CASE WHEN i.`total_amount` = iagg.`contract_sum` THEN 'FULL' ELSE 'PARTIAL' END
+        WHEN c.`total_amount` = i.`total_amount` THEN 'FULL'
+        ELSE 'PARTIAL'
+    END AS `association_status`
+FROM `contract_invoice_relation` r
+JOIN `contract` c ON c.`id` = r.`contract_id` AND c.`company_id` = r.`company_id`
+JOIN `invoice` i ON i.`id` = r.`invoice_id` AND i.`company_id` = r.`company_id`
+JOIN (
+    SELECT r2.`contract_id`, COUNT(*) AS `invoice_count`, SUM(i2.`total_amount`) AS `invoice_sum`
+    FROM `contract_invoice_relation` r2
+    JOIN `invoice` i2 ON i2.`id` = r2.`invoice_id`
+    GROUP BY r2.`contract_id`
+) cagg ON cagg.`contract_id` = r.`contract_id`
+JOIN (
+    SELECT r3.`invoice_id`, COUNT(*) AS `contract_count`, SUM(c3.`total_amount`) AS `contract_sum`
+    FROM `contract_invoice_relation` r3
+    JOIN `contract` c3 ON c3.`id` = r3.`contract_id`
+    GROUP BY r3.`invoice_id`
+) iagg ON iagg.`invoice_id` = r.`invoice_id`;
 
 -- ------------------------------------------------------------
 -- 4. 合同附件表（每份合同至多一个附件，重复上传覆盖）

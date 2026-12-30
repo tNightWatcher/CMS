@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xinyuan.cms.mapper.ContractInvoiceRelationMapper">
+
+    <sql id="invoiceColumns">
+        i.id, i.invoice_no, i.invoice_code, i.invoice_number, i.seller_tax_no, i.seller_name,
+        i.buyer_tax_no, i.buyer_name, i.invoice_date, i.amount, i.tax_amount, i.total_amount,
+        i.invoice_source, i.invoice_type, i.invoice_status, i.is_positive, i.risk_level,
+        i.issuer, i.remark, i.company_id, i.create_time, i.update_time
+    </sql>
+
+    <sql id="contractColumns">
+        c.id, c.party_a, c.party_b, c.total_amount, c.contract_date, c.status,
+        c.company_id, c.create_time, c.update_time
+    </sql>
+
+    <insert id="insert">
+        INSERT INTO contract_invoice_relation (company_id, contract_id, invoice_id)
+        VALUES (#{companyId}, #{contractId}, #{invoiceId})
+    </insert>
+
+    <delete id="delete">
+        DELETE FROM contract_invoice_relation
+        WHERE company_id = #{companyId} AND contract_id = #{contractId} AND invoice_id = #{invoiceId}
+    </delete>
+
+    <delete id="deleteByContract">
+        DELETE FROM contract_invoice_relation
+        WHERE company_id = #{companyId} AND contract_id = #{contractId}
+    </delete>
+
+    <delete id="deleteByInvoice">
+        DELETE FROM contract_invoice_relation
+        WHERE company_id = #{companyId} AND invoice_id = #{invoiceId}
+    </delete>
+
+    <select id="exists" resultType="int">
+        SELECT COUNT(1) FROM contract_invoice_relation
+        WHERE company_id = #{companyId} AND contract_id = #{contractId} AND invoice_id = #{invoiceId}
+    </select>
+
+    <select id="countByContract" resultType="int">
+        SELECT COUNT(1) FROM contract_invoice_relation
+        WHERE company_id = #{companyId} AND contract_id = #{contractId}
+    </select>
+
+    <select id="countByInvoice" resultType="int">
+        SELECT COUNT(1) FROM contract_invoice_relation
+        WHERE company_id = #{companyId} AND invoice_id = #{invoiceId}
+    </select>
+
+    <select id="selectContractIdsByInvoice" resultType="long">
+        SELECT contract_id FROM contract_invoice_relation
+        WHERE company_id = #{companyId} AND invoice_id = #{invoiceId}
+        ORDER BY contract_id ASC
+    </select>
+
+    <select id="selectInvoiceIdsByContract" resultType="long">
+        SELECT invoice_id FROM contract_invoice_relation
+        WHERE company_id = #{companyId} AND contract_id = #{contractId}
+        ORDER BY invoice_id ASC
+    </select>
+
+    <select id="selectInvoicesByContract" resultType="com.xinyuan.cms.entity.Invoice">
+        SELECT <include refid="invoiceColumns"/>
+        FROM contract_invoice_relation r
+        JOIN invoice i ON i.id = r.invoice_id AND i.company_id = r.company_id
+        WHERE r.company_id = #{companyId} AND r.contract_id = #{contractId}
+        ORDER BY i.invoice_date DESC, i.id DESC
+    </select>
+
+    <select id="selectContractsByInvoice" resultType="com.xinyuan.cms.entity.Contract">
+        SELECT <include refid="contractColumns"/>
+        FROM contract_invoice_relation r
+        JOIN contract c ON c.id = r.contract_id AND c.company_id = r.company_id
+        WHERE r.company_id = #{companyId} AND r.invoice_id = #{invoiceId}
+        ORDER BY c.contract_date DESC, c.id DESC
+    </select>
+
+    <select id="selectContractStatus" resultType="com.xinyuan.cms.enums.AssociationStatus">
+        SELECT COALESCE((
+            SELECT a.association_status FROM v_contract_invoice_association a
+            WHERE a.company_id = #{companyId} AND a.contract_id = #{contractId}
+            LIMIT 1
+        ), 'UNLINKED')
+    </select>
+
+    <select id="selectInvoiceStatus" resultType="com.xinyuan.cms.enums.AssociationStatus">
+        SELECT COALESCE((
+            SELECT a.association_status FROM v_contract_invoice_association a
+            WHERE a.company_id = #{companyId} AND a.invoice_id = #{invoiceId}
+            LIMIT 1
+        ), 'UNLINKED')
+    </select>
+
+</mapper>

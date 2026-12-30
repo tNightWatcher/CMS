@@ -14,6 +14,7 @@ import com.xinyuan.cms.mapper.ContractMapper;
 import com.xinyuan.cms.service.ContractService;
 import com.xinyuan.cms.service.InvoiceService;
 import com.xinyuan.cms.vo.ContractDetailVO;
+import com.xinyuan.cms.vo.InvoiceCandidateVO;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -175,9 +176,10 @@ public class ContractApiController {
      */
     @DeleteMapping("/{id}")
     public Result<Map<String, Object>> delete(@PathVariable Long id) {
-        String unlinkedInvoiceNo = contractService.delete(id);
+        List<String> unlinkedInvoiceNos = contractService.delete(id);
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("unlinkedInvoiceNo", unlinkedInvoiceNo);
+        data.put("unlinkedInvoiceNos", unlinkedInvoiceNos);
+        data.put("unlinkedInvoiceCount", unlinkedInvoiceNos.size());
         return Result.ok(data);
     }
 
@@ -185,19 +187,20 @@ public class ContractApiController {
      * 2.5.1 待关联发票候选列表：金额、购买方、销方筛选，仅当前公司数据。
      */
     @GetMapping("/invoice-candidates")
-    public Result<PageResult<Invoice>> invoiceCandidates(
+    public Result<PageResult<InvoiceCandidateVO>> invoiceCandidates(
             @RequestParam(required = false) BigDecimal totalAmountMin,
             @RequestParam(required = false) BigDecimal totalAmountMax,
             @RequestParam(required = false) String buyerName,
             @RequestParam(required = false) String sellerName,
+            @RequestParam(required = false) Long currentContractId,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size) {
         return Result.ok(invoiceService.invoiceCandidates(totalAmountMin, totalAmountMax,
-                trimToNull(buyerName), trimToNull(sellerName), page, size));
+                trimToNull(buyerName), trimToNull(sellerName), currentContractId, page, size));
     }
 
     /**
-     * 2.5.2 合同侧选择发票关联；当前合同已有旧发票时替换关联。
+     * 2.5.2 合同侧添加一张发票关联；按模型 A 校验，不替换已有关系。
      */
     @PutMapping("/{id}/invoice")
     public Result<Void> linkInvoice(@PathVariable Long id, @Valid @RequestBody LinkInvoiceDTO dto) {
@@ -206,11 +209,11 @@ public class ContractApiController {
     }
 
     /**
-     * 2.5.3 合同侧取消关联发票。
+     * 2.5.3 合同侧移除一条发票关联。
      */
-    @DeleteMapping("/{id}/invoice")
-    public Result<Void> unlinkInvoice(@PathVariable Long id) {
-        contractService.unlinkInvoice(id);
+    @DeleteMapping("/{id}/invoice/{invoiceId}")
+    public Result<Void> unlinkInvoice(@PathVariable Long id, @PathVariable Long invoiceId) {
+        contractService.unlinkInvoice(id, invoiceId);
         return Result.ok();
     }
 

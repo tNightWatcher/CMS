@@ -4,15 +4,29 @@
 <mapper namespace="com.xinyuan.cms.mapper.ContractMapper">
 
     <sql id="columns">
-        id, party_a, party_b, total_amount, contract_date, status, invoice_id, company_id, create_time, update_time
+        c.id, c.party_a, c.party_b, c.total_amount, c.contract_date, c.status,
+        c.company_id, c.create_time, c.update_time
+    </sql>
+
+    <sql id="pageColumns">
+        <include refid="columns"/>,
+        COALESCE((
+            SELECT a.association_status FROM v_contract_invoice_association a
+            WHERE a.company_id = c.company_id AND a.contract_id = c.id LIMIT 1
+        ), 'UNLINKED') AS association_status,
+        (SELECT COUNT(1) FROM contract_invoice_relation r
+         WHERE r.company_id = c.company_id AND r.contract_id = c.id) AS linked_count,
+        (SELECT COALESCE(SUM(i.total_amount), 0) FROM contract_invoice_relation r
+         JOIN invoice i ON i.id = r.invoice_id AND i.company_id = r.company_id
+         WHERE r.company_id = c.company_id AND r.contract_id = c.id) AS linked_total
     </sql>
 
     <insert id="insert" parameterType="com.xinyuan.cms.entity.Contract"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO contract (
-            party_a, party_b, total_amount, contract_date, status, invoice_id, company_id
+            party_a, party_b, total_amount, contract_date, status, company_id
         ) VALUES (
-            #{partyA}, #{partyB}, #{totalAmount}, #{contractDate}, #{status}, #{invoiceId}, #{companyId}
+            #{partyA}, #{partyB}, #{totalAmount}, #{contractDate}, #{status}, #{companyId}
         )
     </insert>
 
@@ -31,76 +45,64 @@
     </delete>
 
     <select id="selectById" resultType="com.xinyuan.cms.entity.Contract">
-        SELECT <include refid="columns"/> FROM contract WHERE id = #{id}
+        SELECT <include refid="pageColumns"/> FROM contract c WHERE c.id = #{id}
     </select>
 
-    <select id="selectByInvoiceId" resultType="com.xinyuan.cms.entity.Contract">
-        SELECT <include refid="columns"/> FROM contract WHERE invoice_id = #{invoiceId}
+    <select id="selectByIdForUpdate" resultType="com.xinyuan.cms.entity.Contract">
+        SELECT <include refid="columns"/> FROM contract c WHERE c.id = #{id} FOR UPDATE
     </select>
 
     <sql id="queryWhere">
         <where>
-            AND company_id = #{q.companyId}
+            AND c.company_id = #{q.companyId}
             <if test="q.partyA != null and q.partyA != ''">
-                AND party_a LIKE CONCAT('%', #{q.partyA}, '%')
+                AND c.party_a LIKE CONCAT('%', #{q.partyA}, '%')
             </if>
             <if test="q.partyB != null and q.partyB != ''">
-                AND party_b LIKE CONCAT('%', #{q.partyB}, '%')
+                AND c.party_b LIKE CONCAT('%', #{q.partyB}, '%')
             </if>
             <if test="q.totalAmountMin != null">
-                AND total_amount &gt;= #{q.totalAmountMin}
+                AND c.total_amount &gt;= #{q.totalAmountMin}
             </if>
             <if test="q.totalAmountMax != null">
-                AND total_amount &lt;= #{q.totalAmountMax}
+                AND c.total_amount &lt;= #{q.totalAmountMax}
             </if>
             <if test="q.contractDateStart != null">
-                AND contract_date &gt;= #{q.contractDateStart}
+                AND c.contract_date &gt;= #{q.contractDateStart}
             </if>
             <if test="q.contractDateEnd != null">
-                AND contract_date &lt;= #{q.contractDateEnd}
+                AND c.contract_date &lt;= #{q.contractDateEnd}
             </if>
             <if test="q.status != null and q.status != ''">
-                AND status = #{q.status}
+                AND c.status = #{q.status}
             </if>
-            <!-- 关联发票筛选：LINKED=已关联发票；NONE=未关联发票 -->
+            <!-- 关联状态筛选：UNLINKED / PARTIAL / FULL；整组统一判定 -->
             <if test="q.linkedInvoiceStatus != null and q.linkedInvoiceStatus != ''">
                 <choose>
-                    <when test="'NONE'.equals(q.linkedInvoiceStatus)">
-                        AND invoice_id IS NULL
+                    <when test="'UNLINKED'.equals(q.linkedInvoiceStatus)">
+                        AND NOT EXISTS (SELECT 1 FROM contract_invoice_relation r
+                                        WHERE r.company_id = c.company_id AND r.contract_id = c.id)
                     </when>
                     <otherwise>
-                        AND invoice_id IS NOT NULL
+                        AND EXISTS (SELECT 1 FROM v_contract_invoice_association a
+                                    WHERE a.company_id = c.company_id AND a.contract_id = c.id
+                                      AND a.association_status = #{q.linkedInvoiceStatus})
                     </otherwise>
                 </choose>
-            </if>
-            <if test="q.onlyUnlinked != null and q.onlyUnlinked">
-                AND (invoice_id IS NULL
-                <if test="q.currentInvoiceId != null">
-                    OR invoice_id = #{q.currentInvoiceId}
-                </if>
-                )
             </if>
         </where>
     </sql>
 
     <select id="count" resultType="long">
-        SELECT COUNT(1) FROM contract
+        SELECT COUNT(1) FROM contract c
         <include refid="queryWhere"/>
     </select>
 
     <select id="selectPage" resultType="com.xinyuan.cms.entity.Contract">
-        SELECT <include refid="columns"/> FROM contract
+        SELECT <include refid="pageColumns"/> FROM contract c
         <include refid="queryWhere"/>
-        ORDER BY create_time DESC, id DESC
+        ORDER BY c.create_time DESC, c.id DESC
         LIMIT #{offset}, #{size}
     </select>
-
-    <update id="bindInvoice">
-        UPDATE contract SET invoice_id = #{invoiceId} WHERE id = #{contractId}
-    </update>
-
-    <update id="unbindInvoice">
-        UPDATE contract SET invoice_id = NULL WHERE id = #{contractId}
-    </update>
 
 </mapper>

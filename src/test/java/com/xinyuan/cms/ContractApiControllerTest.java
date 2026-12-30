@@ -11,6 +11,7 @@ import com.xinyuan.cms.entity.ContractAttachment;
 import com.xinyuan.cms.entity.Invoice;
 import com.xinyuan.cms.service.ContractService;
 import com.xinyuan.cms.service.InvoiceService;
+import com.xinyuan.cms.vo.InvoiceCandidateVO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -89,13 +90,14 @@ class ContractApiControllerTest {
     }
 
     @Test
-    void delete_shouldReturnUnlinkedInvoiceNo() {
-        when(contractService.delete(1L)).thenReturn("NO-1");
+    void delete_shouldReturnUnlinkedInvoiceNos() {
+        when(contractService.delete(1L)).thenReturn(java.util.List.of("NO-1"));
 
         Result<Map<String, Object>> result = controller().delete(1L);
 
         assertEquals(0, result.getCode());
-        assertEquals("NO-1", result.getData().get("unlinkedInvoiceNo"));
+        assertEquals(java.util.List.of("NO-1"), result.getData().get("unlinkedInvoiceNos"));
+        assertEquals(1, result.getData().get("unlinkedInvoiceCount"));
     }
 
     @Test
@@ -169,23 +171,23 @@ class ContractApiControllerTest {
 
     @Test
     void invoiceCandidates_shouldTrimCompanyFiltersAndDelegate() {
-        Invoice invoice = new Invoice();
+        InvoiceCandidateVO invoice = new InvoiceCandidateVO();
         invoice.setId(9L);
         invoice.setInvoiceNo("NO-9");
         when(invoiceService.invoiceCandidates(
                 eq(new BigDecimal("100.00")), eq(new BigDecimal("500.00")),
-                eq("购买方"), eq("销售方"), eq(2), eq(10)))
+                eq("购买方"), eq("销售方"), eq(77L), eq(2), eq(10)))
                 .thenReturn(PageResult.of(java.util.List.of(invoice), 1, 2, 10));
 
-        Result<PageResult<Invoice>> result = controller().invoiceCandidates(
+        Result<PageResult<InvoiceCandidateVO>> result = controller().invoiceCandidates(
                 new BigDecimal("100.00"), new BigDecimal("500.00"),
-                "  购买方  ", "  销售方  ", 2, 10);
+                "  购买方  ", "  销售方  ", 77L, 2, 10);
 
         assertEquals(0, result.getCode());
         assertEquals("NO-9", result.getData().getList().get(0).getInvoiceNo());
         verify(invoiceService).invoiceCandidates(
                 eq(new BigDecimal("100.00")), eq(new BigDecimal("500.00")),
-                eq("购买方"), eq("销售方"), eq(2), eq(10));
+                eq("购买方"), eq("销售方"), eq(77L), eq(2), eq(10));
     }
 
     @Test
@@ -201,9 +203,9 @@ class ContractApiControllerTest {
 
     @Test
     void unlinkInvoice_shouldDelegateToService() {
-        Result<Void> result = controller().unlinkInvoice(3L);
+        Result<Void> result = controller().unlinkInvoice(3L, 41L);
 
         assertEquals(0, result.getCode());
-        verify(contractService).unlinkInvoice(3L);
+        verify(contractService).unlinkInvoice(3L, 41L);
     }
 }

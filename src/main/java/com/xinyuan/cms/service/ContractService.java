@@ -6,6 +6,7 @@ import com.xinyuan.cms.dto.ContractDTO;
 import com.xinyuan.cms.entity.Contract;
 import com.xinyuan.cms.entity.ContractAttachment;
 import com.xinyuan.cms.entity.Invoice;
+import com.xinyuan.cms.enums.AssociationStatus;
 import com.xinyuan.cms.enums.ContractStatus;
 import com.xinyuan.cms.mapper.ContractAttachmentMapper;
 import com.xinyuan.cms.mapper.ContractMapper;
@@ -20,6 +21,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.InputStream;
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -32,18 +35,18 @@ public class ContractService {
 
     private final ContractMapper contractMapper;
     private final ContractAttachmentMapper attachmentMapper;
-    private final InvoiceMapper invoiceMapper;
+    private final ContractInvoiceRelationService relationService;
     private final StorageRouter storageRouter;
     private final FileCleanupService fileCleanupService;
 
     public ContractService(ContractMapper contractMapper,
                            ContractAttachmentMapper attachmentMapper,
-                           InvoiceMapper invoiceMapper,
+                           ContractInvoiceRelationService relationService,
                            StorageRouter storageRouter,
                            FileCleanupService fileCleanupService) {
         this.contractMapper = contractMapper;
         this.attachmentMapper = attachmentMapper;
-        this.invoiceMapper = invoiceMapper;
+        this.relationService = relationService;
         this.storageRouter = storageRouter;
         this.fileCleanupService = fileCleanupService;
     }
@@ -60,6 +63,17 @@ public class ContractService {
         long total = contractMapper.count(query);
         int offset = (page - 1) * size;
         List<Contract> list = contractMapper.selectPage(query, offset, size);
+        for (Contract contract : list) {
+            if (contract.getAssociationStatus() == null) {
+                contract.setAssociationStatus(AssociationStatus.UNLINKED);
+            }
+            if (contract.getLinkedCount() == null) {
+                contract.setLinkedCount(0);
+            }
+            if (contract.getLinkedTotal() == null) {
+                contract.setLinkedTotal(BigDecimal.ZERO);
+            }
+        }
         return com.xinyuan.cms.common.PageResult.of(list, total, page, size);
     }
 
@@ -89,61 +103,43 @@ public class ContractService {
         Contract contract = getById(id);
         ContractAttachment attachment = attachmentMapper.selectByContractId(id);
         ContractDetailVO vo = ContractDetailVO.from(contract, attachment);
-        if (contract.getInvoiceId() != null) {
-            Invoice invoice = invoiceMapper.selectById(contract.getInvoiceId());
-            if (invoice != null) {
-                ContractDetailVO.InvoiceBrief brief = new ContractDetailVO.InvoiceBrief();
-                brief.setId(invoice.getId());
-                brief.setInvoiceNo(invoice.getInvoiceNo());
-                brief.setBuyerName(invoice.getBuyerName());
-                brief.setSellerName(invoice.getSellerName());
-                brief.setTotalAmount(invoice.getTotalAmount());
-                brief.setInvoiceDate(invoice.getInvoiceDate());
-                vo.setInvoice(brief);
+        List<Invoice> invoices = relationService.listInvoicesByContract(id);
+        List<ContractDetailVO.InvoiceBrief> briefs = new ArrayList<>();
+        BigDecimal total = BigDecimal.ZERO;
+        for (Invoice invoice : invoices) {
+            ContractDetailVO.InvoiceBrief brief = new ContractDetailVO.InvoiceBrief();
+            brief.setId(invoice.getId());
+            brief.setInvoiceNo(invoice.getInvoiceNo());
+            brief.setBuyerName(invoice.getBuyerName());
+            brief.setSellerName(invoice.getSellerName());
+            brief.setTotalAmount(invoice.getTotalAmount());
+            brief.setInvoiceDate(invoice.getInvoiceDate());
+            briefs.add(brief);
+            if (invoice.getTotalAmount() != null) {
+                total = total.add(invoice.getTotalAmount());
             }
         }
+        vo.setInvoices(briefs);
+        vo.setLinkedInvoiceCount(invoices.size());
+        vo.setLinkedInvoiceTotal(total);
+        vo.setAssociationStatus(relationService.contractStatus(id));
         return vo;
     }
 
     /**
-     * 合同侧选择发票关联（1:1）。已有旧发票时先解绑旧发票；若目标发票已关联其他合同则拒绝。
+     * 合同侧添加一张发票关联（模型 A 校验由关联服务统一完成）。
      */
     @Transactional
     public void linkInvoice(Long contractId, Long invoiceId) {
-        Contract contract = getById(contractId);
-        if (invoiceId == null) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择要关联的发票");
-        }
-        Invoice invoice = invoiceMapper.selectById(invoiceId);
-        Long companyId = CurrentCompany.requireCompanyId();
-        if (invoice == null || !companyId.equals(invoice.getCompanyId())) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "发票不存在");
-        }
-        if (invoice.getContractId() != null && !invoice.getContractId().equals(contractId)) {
-            throw new BusinessException(ErrorCode.INVOICE_ALREADY_LINKED);
-        }
-        Long oldInvoiceId = contract.getInvoiceId();
-        if (oldInvoiceId != null && !oldInvoiceId.equals(invoiceId)) {
-            invoiceMapper.unbindContract(oldInvoiceId);
-        }
-        invoiceMapper.bindContract(invoiceId, contractId);
-        contractMapper.bindInvoice(contractId, invoiceId);
-        log.info("合同关联发票成功, contractId={}, invoiceId={}", contractId, invoiceId);
+        relationService.link(contractId, invoiceId);
     }
 
     /**
-     * 合同侧取消关联发票。
+     * 合同侧移除一条发票关联。
      */
     @Transactional
-    public void unlinkInvoice(Long contractId) {
-        Contract contract = getById(contractId);
-        Long invoiceId = contract.getInvoiceId();
-        if (invoiceId == null) {
-            return;
-        }
-        invoiceMapper.unbindContract(invoiceId);
-        contractMapper.unbindInvoice(contractId);
-        log.info("合同取消关联发票成功, contractId={}, invoiceId={}", contractId, invoiceId);
+    public void unlinkInvoice(Long contractId, Long invoiceId) {
+        relationService.unlink(contractId, invoiceId);
     }
 
     @Transactional
@@ -180,6 +176,13 @@ public class ContractService {
         existing.setPartyA(dto.getPartyA() == null ? existing.getPartyA() : dto.getPartyA().trim());
         existing.setPartyB(dto.getPartyB() == null ? existing.getPartyB() : dto.getPartyB().trim());
         if (dto.getTotalAmount() != null) {
+            if (dto.getTotalAmount().signum() == 0) {
+                relationService.lockForAssociationChange();
+                if (relationService.hasInvoices(id)) {
+                    throw new BusinessException(ErrorCode.ASSOCIATION_AMOUNT_INVALID,
+                            "合同已关联发票，合同总金额不能修改为0；请先解除全部关联");
+                }
+            }
             existing.setTotalAmount(dto.getTotalAmount());
         }
         if (dto.getContractDate() != null) {
@@ -194,22 +197,21 @@ public class ContractService {
     }
 
     /**
-     * 删除合同：若已关联发票则自动解绑；同时删除该合同的所有附件（记录 + 文件）。
+     * 删除合同：移除该合同全部发票关联；同时删除该合同的所有附件（记录 + 文件）。
      *
-     * @return 被解绑的发票号（无关联时为 null）
+     * @return 被解除关联的发票号码（无关联时为空列表）
      */
     @Transactional
-    public String delete(Long id) {
+    public List<String> delete(Long id) {
         Contract contract = getById(id);
-        String unlinkedInvoiceNo = null;
-        if (contract.getInvoiceId() != null) {
-            Invoice invoice = invoiceMapper.selectById(contract.getInvoiceId());
-            if (invoice != null) {
-                unlinkedInvoiceNo = invoice.getInvoiceNo();
-                invoiceMapper.unbindContract(invoice.getId());
+        List<Invoice> linkedInvoices = relationService.listInvoicesByContract(id);
+        List<String> unlinkedInvoiceNos = new ArrayList<>();
+        for (Invoice invoice : linkedInvoices) {
+            if (invoice.getInvoiceNo() != null) {
+                unlinkedInvoiceNos.add(invoice.getInvoiceNo());
             }
-            contractMapper.unbindInvoice(id);
         }
+        relationService.removeAllByContract(id);
         // 删除附件记录与文件
         List<ContractAttachment> attachments = attachmentMapper.selectAllByContractId(id);
         for (ContractAttachment a : attachments) {
@@ -217,8 +219,8 @@ public class ContractService {
         }
         attachmentMapper.deleteByContractId(id);
         contractMapper.deleteById(id);
-        log.info("删除合同成功, contractId={}, unlinkedInvoiceNo={}", id, unlinkedInvoiceNo);
-        return unlinkedInvoiceNo;
+        log.info("删除合同成功, contractId={}, unlinkedInvoiceCount={}", id, unlinkedInvoiceNos.size());
+        return unlinkedInvoiceNos;
     }
 
     /**

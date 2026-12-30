@@ -799,6 +799,7 @@
         const params = new URLSearchParams();
         params.set("page", String(page));
         params.set("size", "10");
+        params.set("currentContractId", String(contractId));
         const fields = [
             ["totalAmountMin", "candInvoiceTotalMin"],
             ["totalAmountMax", "candInvoiceTotalMax"],
@@ -833,20 +834,20 @@
         } else {
             let html = "";
             list.forEach(function (invoice) {
-                const current = invoice.contractId !== null && String(invoice.contractId) === String(contractId);
-                const linkedOther = invoice.contractId !== null && !current;
                 let badge;
                 let action;
-                if (current) {
-                    badge = '<span class="badge bg-success">当前关联</span>';
+                if (invoice.alreadyLinked) {
+                    badge = '<span class="badge bg-success">已关联当前合同</span>';
                     action = '<button type="button" class="btn btn-sm btn-outline-secondary" disabled>已关联</button>';
-                } else if (linkedOther) {
-                    badge = '<span class="badge bg-secondary">已被其他合同关联</span>';
-                    action = '<button type="button" class="btn btn-sm btn-outline-secondary" disabled>不可选</button>';
-                } else {
+                } else if (invoice.selectable) {
                     badge = '<span class="badge bg-success">可选</span>';
                     action = '<button type="button" class="btn btn-sm btn-primary" onclick="linkContractInvoice(' +
                         contractId + "," + invoice.id + ')">选择</button>';
+                } else {
+                    badge = '<span class="badge bg-secondary">不可选</span>' +
+                        '<div class="small text-danger mt-1">' + cmsEscape(invoice.unavailableReason) + '</div>';
+                    action = '<button type="button" class="btn btn-sm btn-outline-secondary" disabled title="' +
+                        cmsEscape(invoice.unavailableReason) + '">不可选</button>';
                 }
                 html += "<tr>" +
                     "<td>" + cmsEscape(invoice.invoiceNo) + "</td>" +
@@ -889,26 +890,78 @@
                     instance.hide();
                 }
             }
+            await refreshContractInvoicePanel(contractId);
             cmsToast("发票关联成功", "success");
-            cmsRefreshTab();
         } catch (e) {
             cmsToast(e.message, "danger");
         }
     };
 
-    window.unlinkContractInvoice = async function (contractId) {
-        if (!confirm("确认取消当前合同与关联发票的关联？")) {
+    window.unlinkContractInvoice = async function (contractId, invoiceId) {
+        if (!confirm("确认移除该发票与当前合同的关联？")) {
             return;
         }
         saveContractEditDraft();
         try {
-            await cmsRequest("/api/contracts/" + contractId + "/invoice", {method: "DELETE"});
-            cmsToast("已取消发票关联", "success");
-            cmsRefreshTab();
+            await cmsRequest("/api/contracts/" + contractId + "/invoice/" + invoiceId, {method: "DELETE"});
+            await refreshContractInvoicePanel(contractId);
+            cmsToast("已移除发票关联", "success");
         } catch (e) {
             cmsToast(e.message, "danger");
         }
     };
+
+    const associationStatusMeta = {
+        UNLINKED: {label: "未关联", badgeClass: "bg-secondary"},
+        PARTIAL: {label: "部分关联", badgeClass: "bg-warning text-dark"},
+        FULL: {label: "全部关联", badgeClass: "bg-success"}
+    };
+
+    async function refreshContractInvoicePanel(contractId) {
+        const detail = await cmsRequest("/api/contracts/" + contractId);
+        renderContractInvoicePanel(detail, contractId);
+    }
+
+    function renderContractInvoicePanel(detail, contractId) {
+        const body = document.getElementById("contractInvoiceCardBody");
+        const badge = document.getElementById("contractAssociationStatus");
+        if (!body) {
+            return;
+        }
+        const invoices = detail.invoices || [];
+        let rows = "";
+        if (!invoices.length) {
+            rows = '<tr><td colspan="6" class="text-center text-muted">暂无关联发票</td></tr>';
+        } else {
+            invoices.forEach(function (inv) {
+                rows += "<tr>" +
+                    "<td>" + cmsEscape(inv.invoiceNo) + "</td>" +
+                    "<td>" + cmsEscape(inv.buyerName || "-") + "</td>" +
+                    "<td>" + cmsEscape(inv.sellerName || "-") + "</td>" +
+                    '<td class="amount">' + cmsEscape(inv.totalAmount) + "</td>" +
+                    "<td>" + cmsEscape(inv.invoiceDate) + "</td>" +
+                    '<td class="text-center text-nowrap">' +
+                    '<a data-nav="open" class="btn btn-sm btn-outline-primary" href="/invoices/' + inv.id + '">查看发票</a> ' +
+                    '<button type="button" class="btn btn-sm btn-outline-danger" onclick="unlinkContractInvoice(' +
+                    contractId + "," + inv.id + ')">移除关联</button>' +
+                    "</td></tr>";
+            });
+        }
+        body.innerHTML =
+            '<div class="small text-muted mb-2">已关联 <span class="fw-semibold">' +
+            cmsEscape(detail.linkedInvoiceCount) + '</span> 张发票，价税合计之和 <span class="fw-semibold">' +
+            cmsEscape(detail.linkedInvoiceTotal) + '</span> 元；合同总金额 <span class="fw-semibold">' +
+            cmsEscape(detail.totalAmount) + '</span> 元。</div>' +
+            '<div class="table-responsive"><table class="table table-sm table-bordered align-middle mb-0">' +
+            "<thead><tr><th>数电发票号码</th><th>购买方名称</th><th>销售方名称</th>" +
+            '<th class="text-end">价税合计</th><th>开票日期</th><th class="text-center">操作</th></tr></thead>' +
+            "<tbody>" + rows + "</tbody></table></div>";
+        if (badge) {
+            const meta = associationStatusMeta[detail.associationStatus] || associationStatusMeta.UNLINKED;
+            badge.className = "badge " + meta.badgeClass;
+            badge.textContent = meta.label;
+        }
+    }
 
     /* ---------------- 编辑发票页：发票附件（即时上传 / 删除，不刷新页面） ---------------- */
 
@@ -993,13 +1046,6 @@
 
     /* ---------------- 编辑发票页：关联合同弹窗（即时更新，不刷新页面） ---------------- */
 
-    const invoiceContractCandidateMap = {};
-    const invoiceContractStatusLabels = {
-        INITIAL: "未签订",
-        ONE_SEALED: "单方签订",
-        BOTH_SEALED: "双方签订"
-    };
-
     window.openContractCandidates = function (invoiceId) {
         const modal = document.getElementById("contractCandidateModal");
         if (!modal) {
@@ -1045,30 +1091,34 @@
         const tbody = document.getElementById("candidateRows");
         const pager = document.getElementById("candidatePager");
         const list = data.list || [];
-        Object.keys(invoiceContractCandidateMap).forEach(function (key) {
-            delete invoiceContractCandidateMap[key];
-        });
-        list.forEach(function (contract) {
-            invoiceContractCandidateMap[String(contract.id)] = contract;
-        });
 
         if (!list.length) {
             tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">没有符合条件的合同</td></tr>';
         } else {
             let html = "";
             list.forEach(function (c) {
-                const disabled = c.linked ? " disabled" : "";
-                const badge = c.linked
-                    ? '<span class="badge bg-secondary">已被其他发票关联</span>'
-                    : '<span class="badge bg-success">可选</span>';
+                let badge;
+                let action;
+                if (c.alreadyLinked) {
+                    badge = '<span class="badge bg-success">已关联当前发票</span>';
+                    action = '<button type="button" class="btn btn-sm btn-outline-secondary" disabled>已关联</button>';
+                } else if (c.selectable) {
+                    badge = '<span class="badge bg-success">可选</span>';
+                    action = '<button type="button" class="btn btn-sm btn-primary" onclick="linkContract(' +
+                        invoiceId + "," + c.id + ')">选择</button>';
+                } else {
+                    badge = '<span class="badge bg-secondary">不可选</span>' +
+                        '<div class="small text-danger mt-1">' + cmsEscape(c.unavailableReason) + '</div>';
+                    action = '<button type="button" class="btn btn-sm btn-outline-secondary" disabled title="' +
+                        cmsEscape(c.unavailableReason) + '">不可选</button>';
+                }
                 html += "<tr>" +
                     "<td>" + cmsEscape(c.partyA) + "</td>" +
                     "<td>" + cmsEscape(c.partyB) + "</td>" +
                     '<td class="amount">' + (c.totalAmount === null ? "" : c.totalAmount) + "</td>" +
                     "<td>" + cmsEscape(c.contractDate) + "</td>" +
                     "<td>" + badge + "</td>" +
-                    '<td><button type="button" class="btn btn-sm btn-primary"' + disabled +
-                    ' onclick="linkContract(' + invoiceId + "," + c.id + ')">选择</button></td>' +
+                    '<td class="text-center">' + action + '</td>' +
                     "</tr>";
             });
             tbody.innerHTML = html;
@@ -1083,51 +1133,13 @@
         pager.innerHTML = pagerHtml;
     }
 
-    function renderInvoiceLinkedContract(contract, invoiceId) {
-        const empty = document.getElementById("invoiceContractEmpty");
-        const linked = document.getElementById("invoiceContractLinked");
-        if (!empty || !linked) {
-            return false;
-        }
-        if (!contract) {
-            linked.classList.add("d-none");
-            empty.classList.remove("d-none");
-            return true;
-        }
-        const values = {
-            invoiceContractPartyA: contract.partyA || "-",
-            invoiceContractPartyB: contract.partyB || "-",
-            invoiceContractTotalAmount: contract.totalAmount === null || contract.totalAmount === undefined ? "-" : contract.totalAmount,
-            invoiceContractDate: contract.contractDate || "-",
-            invoiceContractStatus: invoiceContractStatusLabels[contract.status] || contract.status || "-"
-        };
-        Object.keys(values).forEach(function (id) {
-            const el = document.getElementById(id);
-            if (el) {
-                el.textContent = values[id];
-            }
-        });
-        const view = document.getElementById("invoiceContractView");
-        if (view) {
-            view.setAttribute("href", "/contracts/" + contract.id);
-        }
-        linked.classList.remove("d-none");
-        empty.classList.add("d-none");
-        return true;
-    }
-
     window.linkContract = async function (invoiceId, contractId) {
-        const contract = invoiceContractCandidateMap[String(contractId)];
         try {
             await cmsRequest("/api/invoices/" + invoiceId + "/contract", {
                 method: "PUT",
                 headers: {"Content-Type": "application/json"},
                 body: JSON.stringify({contractId: contractId})
             });
-            if (!contract || !renderInvoiceLinkedContract(contract, invoiceId)) {
-                cmsRefreshTab();
-                return;
-            }
             const modal = document.getElementById("contractCandidateModal");
             if (modal) {
                 const instance = bootstrap.Modal.getInstance(modal);
@@ -1135,22 +1147,68 @@
                     instance.hide();
                 }
             }
+            await refreshInvoiceContractPanel(invoiceId);
             cmsToast("合同关联成功", "success");
         } catch (e) {
             cmsToast(e.message, "danger");
         }
     };
 
-    window.unlinkContract = async function (invoiceId) {
-        if (!confirm("确认解除该发票与合同的关联？")) {
+    window.unlinkContract = async function (invoiceId, contractId) {
+        if (!confirm("确认移除该合同与当前发票的关联？")) {
             return;
         }
         try {
-            await cmsRequest("/api/invoices/" + invoiceId + "/contract", {method: "DELETE"});
-            renderInvoiceLinkedContract(null, invoiceId);
-            cmsToast("合同关联已取消", "success");
+            await cmsRequest("/api/invoices/" + invoiceId + "/contract/" + contractId, {method: "DELETE"});
+            await refreshInvoiceContractPanel(invoiceId);
+            cmsToast("已移除合同关联", "success");
         } catch (e) {
             cmsToast(e.message, "danger");
         }
     };
+
+    async function refreshInvoiceContractPanel(invoiceId) {
+        const detail = await cmsRequest("/api/invoices/" + invoiceId);
+        renderInvoiceContractPanel(detail, invoiceId);
+    }
+
+    function renderInvoiceContractPanel(detail, invoiceId) {
+        const body = document.getElementById("invoiceContractCardBody");
+        const badge = document.getElementById("invoiceAssociationStatus");
+        if (!body) {
+            return;
+        }
+        const contracts = detail.contracts || [];
+        let rows = "";
+        if (!contracts.length) {
+            rows = '<tr><td colspan="5" class="text-center text-muted">暂无关联合同</td></tr>';
+        } else {
+            contracts.forEach(function (con) {
+                rows += "<tr>" +
+                    "<td>" + cmsEscape(con.partyA) + "</td>" +
+                    "<td>" + cmsEscape(con.partyB) + "</td>" +
+                    '<td class="amount">' + cmsEscape(con.totalAmount) + "</td>" +
+                    "<td>" + cmsEscape(con.contractDate) + "</td>" +
+                    '<td class="text-center text-nowrap">' +
+                    '<a data-nav="open" class="btn btn-sm btn-outline-primary" href="/contracts/' + con.id + '">查看合同</a> ' +
+                    '<button type="button" class="btn btn-sm btn-outline-danger" onclick="unlinkContract(' +
+                    invoiceId + "," + con.id + ')">移除关联</button>' +
+                    "</td></tr>";
+            });
+        }
+        body.innerHTML =
+            '<div class="small text-muted mb-2">已关联 <span class="fw-semibold">' +
+            cmsEscape(detail.linkedContractCount) + '</span> 份合同，合同总金额之和 <span class="fw-semibold">' +
+            cmsEscape(detail.linkedContractTotal) + '</span> 元；发票价税合计 <span class="fw-semibold">' +
+            cmsEscape(detail.totalAmount) + '</span> 元。</div>' +
+            '<div class="table-responsive"><table class="table table-sm table-bordered align-middle mb-0">' +
+            '<thead><tr><th>甲方</th><th>乙方</th><th class="text-end">合同总金额</th><th>合同日期</th>' +
+            '<th class="text-center">操作</th></tr></thead>' +
+            "<tbody>" + rows + "</tbody></table></div>";
+        if (badge) {
+            const meta = associationStatusMeta[detail.associationStatus] || associationStatusMeta.UNLINKED;
+            badge.className = "badge " + meta.badgeClass;
+            badge.textContent = meta.label;
+        }
+    }
 })();

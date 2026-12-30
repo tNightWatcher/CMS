@@ -224,8 +224,6 @@ public class PageController {
         model.addAttribute("editing", true);
         model.addAttribute("invoiceId", id);
         model.addAttribute("detail", detail);
-        model.addAttribute("contractStatusLabel",
-                detail.getContract() == null ? "" : ContractStatus.labelOf(detail.getContract().getStatus()));
         prepareShell(model, MenuKey.INVOICE_LIST.getKey(), "编辑发票", "数电发票号码不可修改");
         return "invoice/form";
     }
@@ -296,8 +294,6 @@ public class PageController {
     public String invoiceDetail(@PathVariable Long id, Model model) {
         InvoiceDetailVO detail = invoiceService.getDetail(id);
         model.addAttribute("invoice", detail);
-        model.addAttribute("contractStatusLabel",
-                detail.getContract() == null ? "" : ContractStatus.labelOf(detail.getContract().getStatus()));
         prepareShell(model, MenuKey.INVOICE_LIST.getKey(), "发票详情", "发票信息、商品明细与关联合同");
         return "invoice/detail";
     }
@@ -315,8 +311,8 @@ public class PageController {
     }
 
     @PostMapping("/invoices/{id}/contract/unlink")
-    public String invoiceUnlinkContract(@PathVariable Long id) {
-        invoiceService.unlinkContract(id);
+    public String invoiceUnlinkContract(@PathVariable Long id, @RequestParam Long contractId) {
+        invoiceService.unlinkContract(id, contractId);
         return "redirect:/invoices/" + id;
     }
 

@@ -10,7 +10,10 @@ import com.xinyuan.cms.mapper.ContractMapper;
 import com.xinyuan.cms.mapper.InvoiceMapper;
 import com.xinyuan.cms.security.AuthContext;
 import com.xinyuan.cms.service.ContractService;
+import com.xinyuan.cms.service.ContractInvoiceRelationService;
 import com.xinyuan.cms.service.FileCleanupService;
+import com.xinyuan.cms.enums.AssociationStatus;
+import com.xinyuan.cms.vo.ContractDetailVO;
 import com.xinyuan.cms.storage.FileStorageService;
 import com.xinyuan.cms.storage.StorageRouter;
 import org.junit.jupiter.api.AfterEach;
@@ -58,6 +61,8 @@ class ContractServiceTest {
 
     @Mock
     private FileCleanupService fileCleanupService;
+    @Mock
+    private ContractInvoiceRelationService relationService;
 
     @InjectMocks
     private ContractService contractService;
@@ -139,44 +144,43 @@ class ContractServiceTest {
     }
 
     @Test
-    void delete_shouldUnbindInvoiceAndDeleteAttachments() {
+    void delete_shouldRemoveRelationsAndDeleteAttachments() {
         Contract contract = new Contract();
         contract.setId(3L);
-        contract.setInvoiceId(7L);
         contract.setCompanyId(10L);
         when(contractMapper.selectById(3L)).thenReturn(contract);
 
         Invoice invoice = new Invoice();
         invoice.setId(7L);
         invoice.setInvoiceNo("NO-7");
-        when(invoiceMapper.selectById(7L)).thenReturn(invoice);
+        when(relationService.listInvoicesByContract(3L)).thenReturn(java.util.List.of(invoice));
 
         ContractAttachment att = new ContractAttachment();
         att.setStorageType("local");
         att.setStorageKey("contract/3/INITIAL_1.docx");
         when(attachmentMapper.selectAllByContractId(3L)).thenReturn(java.util.List.of(att));
-        String unlinkedInvoiceNo = contractService.delete(3L);
+        java.util.List<String> unlinkedInvoiceNos = contractService.delete(3L);
 
-        assertEquals("NO-7", unlinkedInvoiceNo);
-        verify(invoiceMapper).unbindContract(7L);
-        verify(contractMapper).unbindInvoice(3L);
+        assertEquals(java.util.List.of("NO-7"), unlinkedInvoiceNos);
+        verify(relationService).removeAllByContract(3L);
         verify(fileCleanupService).scheduleDelete("local", "contract/3/INITIAL_1.docx");
         verify(attachmentMapper).deleteByContractId(3L);
         verify(contractMapper).deleteById(3L);
     }
 
     @Test
-    void delete_shouldReturnNullWhenNoInvoiceLinked() {
+    void delete_shouldReturnEmptyWhenNoInvoiceLinked() {
         Contract contract = new Contract();
         contract.setId(3L);
         contract.setCompanyId(10L);
         when(contractMapper.selectById(3L)).thenReturn(contract);
         when(attachmentMapper.selectAllByContractId(3L)).thenReturn(java.util.List.of());
+        when(relationService.listInvoicesByContract(3L)).thenReturn(java.util.List.of());
 
-        String unlinkedInvoiceNo = contractService.delete(3L);
+        java.util.List<String> unlinkedInvoiceNos = contractService.delete(3L);
 
-        assertEquals(null, unlinkedInvoiceNo);
-        verify(invoiceMapper, never()).unbindContract(anyLong());
+        assertEquals(java.util.List.of(), unlinkedInvoiceNos);
+        verify(relationService).removeAllByContract(3L);
     }
 
     @Test
@@ -292,6 +296,33 @@ class ContractServiceTest {
     }
 
     @Test
+    void getDetail_shouldReturnInvoiceListGroupStatusAndTotals() {
+        Contract contract = new Contract();
+        contract.setId(3L);
+        contract.setCompanyId(10L);
+        contract.setTotalAmount(new BigDecimal("1000.00"));
+        when(contractMapper.selectById(3L)).thenReturn(contract);
+        when(attachmentMapper.selectByContractId(3L)).thenReturn(null);
+        Invoice first = new Invoice();
+        first.setId(41L);
+        first.setInvoiceNo("NO-41");
+        first.setTotalAmount(new BigDecimal("600.00"));
+        Invoice second = new Invoice();
+        second.setId(42L);
+        second.setInvoiceNo("NO-42");
+        second.setTotalAmount(new BigDecimal("400.00"));
+        when(relationService.listInvoicesByContract(3L)).thenReturn(java.util.List.of(first, second));
+        when(relationService.contractStatus(3L)).thenReturn(AssociationStatus.FULL);
+
+        ContractDetailVO detail = contractService.getDetail(3L);
+
+        assertEquals(2, detail.getInvoices().size());
+        assertEquals(1000L, detail.getLinkedInvoiceTotal().longValue());
+        assertEquals(AssociationStatus.FULL, detail.getAssociationStatus());
+        assertEquals("NO-41", detail.getInvoices().get(0).getInvoiceNo());
+    }
+
+    @Test
     void page_shouldForceCurrentUserIdIntoQuery() {
         ContractMapper.ContractQuery query = new ContractMapper.ContractQuery();
         when(contractMapper.count(any(ContractMapper.ContractQuery.class))).thenReturn(0L);
@@ -317,72 +348,31 @@ class ContractServiceTest {
     }
 
     @Test
-    void linkInvoice_shouldReplaceOldInvoiceAndBindNewInvoice() {
-        Contract contract = new Contract();
-        contract.setId(3L);
-        contract.setCompanyId(10L);
-        contract.setInvoiceId(31L);
-        Invoice invoice = new Invoice();
-        invoice.setId(41L);
-        invoice.setCompanyId(10L);
-        when(contractMapper.selectById(3L)).thenReturn(contract);
-        when(invoiceMapper.selectById(41L)).thenReturn(invoice);
-
+    void linkInvoice_shouldDelegateToRelationService() {
         contractService.linkInvoice(3L, 41L);
-
-        verify(invoiceMapper).unbindContract(31L);
-        verify(invoiceMapper).bindContract(41L, 3L);
-        verify(contractMapper).bindInvoice(3L, 41L);
+        verify(relationService).link(3L, 41L);
     }
 
     @Test
-    void linkInvoice_shouldRejectInvoiceLinkedToAnotherContract() {
+    void unlinkInvoice_shouldDelegateToRelationService() {
+        contractService.unlinkInvoice(3L, 41L);
+        verify(relationService).unlink(3L, 41L);
+    }
+
+    @Test
+    void update_zeroTotalWhenLinked_shouldReject() {
         Contract contract = new Contract();
         contract.setId(3L);
         contract.setCompanyId(10L);
-        Invoice invoice = new Invoice();
-        invoice.setId(41L);
-        invoice.setCompanyId(10L);
-        invoice.setContractId(99L);
+        contract.setTotalAmount(new BigDecimal("100.00"));
         when(contractMapper.selectById(3L)).thenReturn(contract);
-        when(invoiceMapper.selectById(41L)).thenReturn(invoice);
+        when(relationService.hasInvoices(3L)).thenReturn(true);
+        ContractDTO dto = new ContractDTO();
+        dto.setTotalAmount(BigDecimal.ZERO);
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> contractService.linkInvoice(3L, 41L));
-
-        assertEquals(40906, ex.getCode());
-        verify(invoiceMapper, never()).bindContract(anyLong(), anyLong());
-        verify(contractMapper, never()).bindInvoice(anyLong(), anyLong());
-    }
-
-    @Test
-    void linkInvoice_shouldHideInvoiceFromOtherCompany() {
-        Contract contract = new Contract();
-        contract.setId(3L);
-        contract.setCompanyId(10L);
-        Invoice invoice = new Invoice();
-        invoice.setId(41L);
-        invoice.setCompanyId(20L);
-        when(contractMapper.selectById(3L)).thenReturn(contract);
-        when(invoiceMapper.selectById(41L)).thenReturn(invoice);
-
-        BusinessException ex = assertThrows(BusinessException.class,
-                () -> contractService.linkInvoice(3L, 41L));
-
-        assertEquals(40401, ex.getCode());
-    }
-
-    @Test
-    void unlinkInvoice_shouldUnbindBothSides() {
-        Contract contract = new Contract();
-        contract.setId(3L);
-        contract.setCompanyId(10L);
-        contract.setInvoiceId(31L);
-        when(contractMapper.selectById(3L)).thenReturn(contract);
-
-        contractService.unlinkInvoice(3L);
-
-        verify(invoiceMapper).unbindContract(31L);
-        verify(contractMapper).unbindInvoice(3L);
+                () -> contractService.update(3L, dto));
+        assertEquals(40907, ex.getCode());
+        verify(contractMapper, never()).update(any());
     }
 }

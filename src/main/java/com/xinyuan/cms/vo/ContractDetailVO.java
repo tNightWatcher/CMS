@@ -2,10 +2,13 @@ package com.xinyuan.cms.vo;
 
 import com.xinyuan.cms.entity.Contract;
 import com.xinyuan.cms.entity.ContractAttachment;
+import com.xinyuan.cms.enums.AssociationStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 合同详情视图对象。
@@ -18,11 +21,13 @@ public class ContractDetailVO {
     private BigDecimal totalAmount;
     private LocalDate contractDate;
     private String status;
-    private Long invoiceId;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
     private ContractAttachment attachment;
-    private InvoiceBrief invoice;
+    private List<InvoiceBrief> invoices = new ArrayList<>();
+    private AssociationStatus associationStatus = AssociationStatus.UNLINKED;
+    private Integer linkedInvoiceCount = 0;
+    private BigDecimal linkedInvoiceTotal = BigDecimal.ZERO;
 
     public static class InvoiceBrief {
         private Long id;
@@ -89,7 +94,6 @@ public class ContractDetailVO {
         vo.setTotalAmount(c.getTotalAmount());
         vo.setContractDate(c.getContractDate());
         vo.setStatus(c.getStatus());
-        vo.setInvoiceId(c.getInvoiceId());
         vo.setCreateTime(c.getCreateTime());
         vo.setUpdateTime(c.getUpdateTime());
         vo.setAttachment(attachment);
@@ -144,14 +148,6 @@ public class ContractDetailVO {
         this.status = status;
     }
 
-    public Long getInvoiceId() {
-        return invoiceId;
-    }
-
-    public void setInvoiceId(Long invoiceId) {
-        this.invoiceId = invoiceId;
-    }
-
     public LocalDateTime getCreateTime() {
         return createTime;
     }
@@ -176,11 +172,35 @@ public class ContractDetailVO {
         this.attachment = attachment;
     }
 
-    public InvoiceBrief getInvoice() {
-        return invoice;
+    public List<InvoiceBrief> getInvoices() {
+        return invoices;
     }
 
-    public void setInvoice(InvoiceBrief invoice) {
-        this.invoice = invoice;
+    public void setInvoices(List<InvoiceBrief> invoices) {
+        this.invoices = invoices == null ? new ArrayList<>() : invoices;
+    }
+
+    public AssociationStatus getAssociationStatus() {
+        return associationStatus;
+    }
+
+    public void setAssociationStatus(AssociationStatus associationStatus) {
+        this.associationStatus = associationStatus == null ? AssociationStatus.UNLINKED : associationStatus;
+    }
+
+    public Integer getLinkedInvoiceCount() {
+        return linkedInvoiceCount;
+    }
+
+    public void setLinkedInvoiceCount(Integer linkedInvoiceCount) {
+        this.linkedInvoiceCount = linkedInvoiceCount;
+    }
+
+    public BigDecimal getLinkedInvoiceTotal() {
+        return linkedInvoiceTotal;
+    }
+
+    public void setLinkedInvoiceTotal(BigDecimal linkedInvoiceTotal) {
+        this.linkedInvoiceTotal = linkedInvoiceTotal;
     }
 }

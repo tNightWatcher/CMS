@@ -11,8 +11,11 @@ import com.xinyuan.cms.mapper.InvoiceItemMapper;
 import com.xinyuan.cms.mapper.InvoiceMapper;
 import com.xinyuan.cms.security.AuthContext;
 import com.xinyuan.cms.service.ContractService;
+import com.xinyuan.cms.service.ContractInvoiceRelationService;
 import com.xinyuan.cms.service.FileCleanupService;
 import com.xinyuan.cms.service.InvoiceService;
+import com.xinyuan.cms.enums.AssociationStatus;
+import com.xinyuan.cms.vo.InvoiceDetailVO;
 import com.xinyuan.cms.storage.FileStorageService;
 import com.xinyuan.cms.storage.StorageRouter;
 import org.junit.jupiter.api.AfterEach;
@@ -64,6 +67,8 @@ class InvoiceServiceTest {
 
     @Mock
     private FileCleanupService fileCleanupService;
+    @Mock
+    private ContractInvoiceRelationService relationService;
 
     @InjectMocks
     private InvoiceService invoiceService;
@@ -158,57 +163,30 @@ class InvoiceServiceTest {
     }
 
     @Test
-    void delete_shouldUnbindContractBeforeDeleting() {
+    void delete_shouldRemoveRelationsBeforeDeleting() {
         Invoice invoice = new Invoice();
         invoice.setId(1L);
         invoice.setInvoiceNo("NO-1");
-        invoice.setContractId(9L);
         invoice.setCompanyId(10L);
         when(invoiceMapper.selectById(1L)).thenReturn(invoice);
 
         invoiceService.delete(1L);
 
-        verify(contractMapper).unbindInvoice(9L);
+        verify(relationService).removeAllByInvoice(1L);
         verify(invoiceItemMapper).deleteByInvoiceId(1L);
         verify(invoiceMapper).deleteById(1L);
     }
 
     @Test
-    void linkContract_shouldRejectContractAlreadyLinkedToAnotherInvoice() {
-        Invoice invoice = new Invoice();
-        invoice.setId(1L);
-        invoice.setInvoiceNo("NO-1");
-        invoice.setCompanyId(10L);
-        when(invoiceMapper.selectById(1L)).thenReturn(invoice);
-
-        Contract contract = new Contract();
-        contract.setId(5L);
-        contract.setInvoiceId(2L);
-        contract.setCompanyId(10L);
-        when(contractMapper.selectById(5L)).thenReturn(contract);
-
-        BusinessException ex = assertThrows(BusinessException.class, () -> invoiceService.linkContract(1L, 5L));
-        assertEquals(40903, ex.getCode());
-        verify(invoiceMapper, never()).bindContract(any(), any());
+    void linkContract_shouldDelegateToRelationService() {
+        invoiceService.linkContract(1L, 5L);
+        verify(relationService).link(5L, 1L);
     }
 
     @Test
-    void linkContract_shouldBindBothSides() {
-        Invoice invoice = new Invoice();
-        invoice.setId(1L);
-        invoice.setInvoiceNo("NO-1");
-        invoice.setCompanyId(10L);
-        when(invoiceMapper.selectById(1L)).thenReturn(invoice);
-
-        Contract contract = new Contract();
-        contract.setId(5L);
-        contract.setCompanyId(10L);
-        when(contractMapper.selectById(5L)).thenReturn(contract);
-
-        invoiceService.linkContract(1L, 5L);
-
-        verify(invoiceMapper).bindContract(1L, 5L);
-        verify(contractMapper).bindInvoice(5L, 1L);
+    void unlinkContract_shouldDelegateToRelationService() {
+        invoiceService.unlinkContract(1L, 5L);
+        verify(relationService).unlink(5L, 1L);
     }
 
     @Test
@@ -221,6 +199,59 @@ class InvoiceServiceTest {
 
         BusinessException ex = assertThrows(BusinessException.class, () -> invoiceService.getById(1L));
         assertEquals(40401, ex.getCode());
+    }
+
+    @Test
+    void getDetail_shouldReturnContractListGroupStatusAndTotals() {
+        Invoice invoice = new Invoice();
+        invoice.setId(8L);
+        invoice.setCompanyId(10L);
+        invoice.setTotalAmount(new BigDecimal("1000.00"));
+        when(invoiceMapper.selectById(8L)).thenReturn(invoice);
+        Contract first = new Contract();
+        first.setId(41L);
+        first.setPartyA("甲方一");
+        first.setTotalAmount(new BigDecimal("600.00"));
+        Contract second = new Contract();
+        second.setId(42L);
+        second.setPartyA("甲方二");
+        second.setTotalAmount(new BigDecimal("400.00"));
+        when(relationService.listContractsByInvoice(8L)).thenReturn(java.util.List.of(first, second));
+        when(relationService.invoiceStatus(8L)).thenReturn(AssociationStatus.FULL);
+
+        InvoiceDetailVO detail = invoiceService.getDetail(8L);
+
+        assertEquals(2, detail.getContracts().size());
+        assertEquals(1000L, detail.getLinkedContractTotal().longValue());
+        assertEquals(AssociationStatus.FULL, detail.getAssociationStatus());
+        assertEquals("甲方一", detail.getContracts().get(0).getPartyA());
+    }
+
+    @Test
+    void update_zeroOrNullTotalWhenLinked_shouldReject() {
+        Invoice existing = new Invoice();
+        existing.setId(8L);
+        existing.setInvoiceNo("NO-8");
+        existing.setCompanyId(10L);
+        existing.setTotalAmount(new BigDecimal("1000.00"));
+        when(invoiceMapper.selectById(8L)).thenReturn(existing);
+        when(relationService.hasContracts(8L)).thenReturn(true);
+
+        InvoiceDTO dto = new InvoiceDTO();
+        dto.setInvoiceNo("NO-8");
+        dto.setTotalAmount(BigDecimal.ZERO);
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> invoiceService.update(8L, dto));
+        assertEquals(40907, ex.getCode());
+        verify(invoiceMapper, never()).update(any());
+
+        InvoiceDTO cleared = new InvoiceDTO();
+        cleared.setInvoiceNo("NO-8");
+        cleared.setTotalAmount(null);
+        BusinessException ex2 = assertThrows(BusinessException.class,
+                () -> invoiceService.update(8L, cleared));
+        assertEquals(40907, ex2.getCode());
+        verify(relationService, org.mockito.Mockito.times(2)).lockForAssociationChange();
     }
 
     @Test
@@ -243,8 +274,14 @@ class InvoiceServiceTest {
         when(invoiceMapper.count(any(InvoiceMapper.InvoiceQuery.class))).thenReturn(0L);
         when(invoiceMapper.selectPage(any(InvoiceMapper.InvoiceQuery.class), anyInt(), anyInt()))
                 .thenReturn(java.util.List.of());
+        Contract current = new Contract();
+        current.setId(3L);
+        current.setCompanyId(10L);
+        current.setTotalAmount(new BigDecimal("100.00"));
+        when(contractService.getById(3L)).thenReturn(current);
+        when(relationService.findInvoiceIdsByContract(3L)).thenReturn(java.util.List.of());
 
-        invoiceService.invoiceCandidates(min, max, "购买方公司", "销售方公司", 1, 10);
+        invoiceService.invoiceCandidates(min, max, "购买方公司", "销售方公司", 3L, 1, 10);
 
         org.mockito.ArgumentCaptor<InvoiceMapper.InvoiceQuery> captor =
                 org.mockito.ArgumentCaptor.forClass(InvoiceMapper.InvoiceQuery.class);
@@ -258,20 +295,66 @@ class InvoiceServiceTest {
     }
 
     @Test
-    void linkContract_shouldRejectOtherUsersContract() {
-        Invoice invoice = new Invoice();
-        invoice.setId(1L);
-        invoice.setCompanyId(10L);
-        when(invoiceMapper.selectById(1L)).thenReturn(invoice);
+    void contractCandidates_shouldMarkAlreadyLinkedAndUnavailableContracts() {
+        Invoice current = new Invoice();
+        current.setId(1L);
+        current.setCompanyId(10L);
+        current.setTotalAmount(new BigDecimal("1000.00"));
+        when(invoiceMapper.selectById(1L)).thenReturn(current);
+        Contract already = new Contract();
+        already.setId(11L);
+        already.setLinkedCount(1);
+        Contract selectable = new Contract();
+        selectable.setId(12L);
+        selectable.setLinkedCount(0);
+        selectable.setTotalAmount(new BigDecimal("600.00"));
+        Contract unavailable = new Contract();
+        unavailable.setId(13L);
+        unavailable.setLinkedCount(1);
+        unavailable.setTotalAmount(new BigDecimal("0.00"));
+        when(contractService.page(any(ContractMapper.ContractQuery.class), eq(1), eq(10)))
+                .thenReturn(com.xinyuan.cms.common.PageResult.of(
+                        java.util.List.of(already, selectable, unavailable), 3, 1, 10));
+        when(relationService.findContractIdsByInvoice(1L)).thenReturn(java.util.List.of(11L));
+        when(relationService.linkUnavailableReason(eq(selectable), eq(current))).thenReturn(null);
+        when(relationService.linkUnavailableReason(eq(unavailable), eq(current))).thenReturn("合同总金额为空或为0，不能关联发票");
 
-        Contract otherContract = new Contract();
-        otherContract.setId(5L);
-        otherContract.setCompanyId(20L);
-        when(contractMapper.selectById(5L)).thenReturn(otherContract);
+        com.xinyuan.cms.common.PageResult<com.xinyuan.cms.vo.ContractCandidateVO> result =
+                invoiceService.contractCandidates(null, null, null, null, null, null, 1L, 1, 10);
 
-        BusinessException ex = assertThrows(BusinessException.class, () -> invoiceService.linkContract(1L, 5L));
-        assertEquals(40401, ex.getCode());
-        verify(invoiceMapper, never()).bindContract(any(), any());
+        org.junit.jupiter.api.Assertions.assertTrue(result.getList().get(0).isAlreadyLinked());
+        org.junit.jupiter.api.Assertions.assertFalse(result.getList().get(0).isSelectable());
+        org.junit.jupiter.api.Assertions.assertTrue(result.getList().get(1).isSelectable());
+        org.junit.jupiter.api.Assertions.assertFalse(result.getList().get(2).isSelectable());
+        assertEquals("合同总金额为空或为0，不能关联发票", result.getList().get(2).getUnavailableReason());
+    }
+
+    @Test
+    void invoiceCandidates_shouldMarkAlreadyLinkedAndUnavailableInvoices() {
+        Contract current = new Contract();
+        current.setId(3L);
+        current.setCompanyId(10L);
+        current.setTotalAmount(new BigDecimal("1000.00"));
+        when(contractService.getById(3L)).thenReturn(current);
+        Invoice already = new Invoice();
+        already.setId(41L);
+        already.setLinkedCount(1);
+        Invoice selectable = new Invoice();
+        selectable.setId(42L);
+        selectable.setLinkedCount(0);
+        selectable.setTotalAmount(new BigDecimal("600.00"));
+        when(invoiceMapper.count(any(InvoiceMapper.InvoiceQuery.class))).thenReturn(2L);
+        when(invoiceMapper.selectPage(any(InvoiceMapper.InvoiceQuery.class), eq(0), eq(10)))
+                .thenReturn(java.util.List.of(already, selectable));
+        when(relationService.findInvoiceIdsByContract(3L)).thenReturn(java.util.List.of(41L));
+        when(relationService.linkUnavailableReason(eq(current), eq(selectable))).thenReturn(null);
+
+        com.xinyuan.cms.common.PageResult<com.xinyuan.cms.vo.InvoiceCandidateVO> result =
+                invoiceService.invoiceCandidates(null, null, null, null, 3L, 1, 10);
+
+        org.junit.jupiter.api.Assertions.assertTrue(result.getList().get(0).isAlreadyLinked());
+        org.junit.jupiter.api.Assertions.assertFalse(result.getList().get(0).isSelectable());
+        org.junit.jupiter.api.Assertions.assertTrue(result.getList().get(1).isSelectable());
     }
 
     @Test

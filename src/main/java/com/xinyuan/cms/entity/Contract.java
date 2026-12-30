@@ -3,6 +3,7 @@ package com.xinyuan.cms.entity;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import com.xinyuan.cms.enums.AssociationStatus;
 
 /**
  * 合同表实体。
@@ -20,12 +21,16 @@ public class Contract {
     private LocalDate contractDate;
     /** 合同状态：INITIAL / ONE_SEALED / BOTH_SEALED */
     private String status;
-    /** 关联发票 ID（可空，1:1） */
-    private Long invoiceId;
     /** 所属用户 ID（数据隔离） */
     private Long companyId;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
+    /** 关联状态（查询派生字段，不落库） */
+    private AssociationStatus associationStatus;
+    /** 已关联发票数量（列表查询派生字段） */
+    private Integer linkedCount;
+    /** 已关联发票价税合计之和（列表查询派生字段） */
+    private BigDecimal linkedTotal;
 
     public Long getId() {
         return id;
@@ -75,14 +80,6 @@ public class Contract {
         this.status = status;
     }
 
-    public Long getInvoiceId() {
-        return invoiceId;
-    }
-
-    public void setInvoiceId(Long invoiceId) {
-        this.invoiceId = invoiceId;
-    }
-
     public Long getCompanyId() {
         return companyId;
     }
@@ -105,5 +102,29 @@ public class Contract {
 
     public void setUpdateTime(LocalDateTime updateTime) {
         this.updateTime = updateTime;
+    }
+
+    public AssociationStatus getAssociationStatus() {
+        return associationStatus;
+    }
+
+    public void setAssociationStatus(AssociationStatus associationStatus) {
+        this.associationStatus = associationStatus;
+    }
+
+    public Integer getLinkedCount() {
+        return linkedCount;
+    }
+
+    public void setLinkedCount(Integer linkedCount) {
+        this.linkedCount = linkedCount;
+    }
+
+    public BigDecimal getLinkedTotal() {
+        return linkedTotal;
+    }
+
+    public void setLinkedTotal(BigDecimal linkedTotal) {
+        this.linkedTotal = linkedTotal;
     }
 }

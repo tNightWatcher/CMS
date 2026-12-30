@@ -121,18 +121,44 @@
 
     <!-- 关联合同 -->
     <div class="card mb-4">
-        <div class="card-header fw-semibold">关联合同</div>
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="fw-semibold">关联合同</span>
+            <span class="badge" th:classappend="${invoice.associationStatus.badgeClass}"
+                  th:text="${invoice.associationStatus.label}">未关联</span>
+        </div>
         <div class="card-body">
-            <div th:if="${invoice.contract == null}" class="text-muted">未关联合同</div>
-            <div th:if="${invoice.contract != null}">
-                <div class="row g-3 mb-3">
-                    <div class="col-12"><div class="text-muted small">甲方</div><div th:text="${invoice.contract.partyA}">-</div></div>
-                    <div class="col-12"><div class="text-muted small">乙方</div><div th:text="${invoice.contract.partyB}">-</div></div>
-                    <div class="col-12"><div class="text-muted small">合同总金额</div><div class="text-start" th:text="${invoice.contract.totalAmount}">-</div></div>
-                    <div class="col-12"><div class="text-muted small">合同日期</div><div th:text="${invoice.contract.contractDate}">-</div></div>
-                    <div class="col-12"><div class="text-muted small">合同状态</div><div th:text="${contractStatusLabel}">-</div></div>
-                </div>
-                <a data-nav="open" class="btn btn-sm btn-outline-primary" th:href="@{/contracts/{id}(id=${invoice.contract.id})}">查看合同</a>
+            <div class="small text-muted mb-2">
+                已关联 <span class="fw-semibold" th:text="${invoice.linkedContractCount}">0</span> 份合同，
+                合同总金额之和 <span class="fw-semibold" th:text="${invoice.linkedContractTotal}">0.00</span> 元；
+                发票价税合计 <span class="fw-semibold" th:text="${invoice.totalAmount}">0.00</span> 元。
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered align-middle mb-0">
+                    <thead>
+                    <tr>
+                        <th>甲方</th>
+                        <th>乙方</th>
+                        <th class="text-end">合同总金额</th>
+                        <th>合同日期</th>
+                        <th class="text-center">操作</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:if="${invoice.contracts.isEmpty()}">
+                        <td colspan="5" class="text-center text-muted">暂无关联合同</td>
+                    </tr>
+                    <tr th:each="con : ${invoice.contracts}">
+                        <td th:text="${con.partyA}">甲方</td>
+                        <td th:text="${con.partyB}">乙方</td>
+                        <td class="amount" th:text="${con.totalAmount}">0.00</td>
+                        <td th:text="${con.contractDate}">-</td>
+                        <td class="text-center text-nowrap">
+                            <a data-nav="open" class="btn btn-sm btn-outline-primary"
+                               th:href="@{/contracts/{id}(id=${con.id})}">查看合同</a>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>

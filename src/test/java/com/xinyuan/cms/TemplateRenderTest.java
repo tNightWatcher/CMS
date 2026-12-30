@@ -1,12 +1,14 @@
 package com.xinyuan.cms;
 
 import com.xinyuan.cms.security.AuthContext;
+import com.xinyuan.cms.common.PageResult;
 import com.xinyuan.cms.entity.Contract;
 import com.xinyuan.cms.dto.ContractDTO;
 import com.xinyuan.cms.dto.InvoiceDTO;
 import com.xinyuan.cms.dto.InvoiceItemDTO;
 import com.xinyuan.cms.entity.InvoiceAttachment;
 import com.xinyuan.cms.enums.ContractStatus;
+import com.xinyuan.cms.enums.AssociationStatus;
 import com.xinyuan.cms.service.MenuService;
 import com.xinyuan.cms.vo.ContractDetailVO;
 import com.xinyuan.cms.vo.InvoiceDetailVO;
@@ -121,6 +123,60 @@ class TemplateRenderTest {
     }
 
     @Test
+    void contractListTemplate_shouldRenderThreeAssociationStatusFilterAndBadge() {
+        Map<String, Object> variables = baseVariables("合同管理");
+        Contract contract = new Contract();
+        contract.setId(3L);
+        contract.setPartyA("甲方公司");
+        contract.setPartyB("乙方公司");
+        contract.setTotalAmount(new BigDecimal("1000.00"));
+        contract.setContractDate(LocalDate.of(2026, 12, 30));
+        contract.setStatus("INITIAL");
+        contract.setAssociationStatus(AssociationStatus.FULL);
+        variables.put("page", PageResult.of(List.of(contract), 1, 1, 20));
+        variables.put("totalPages", 1);
+        variables.put("statuses", List.of(ContractStatus.values()));
+        variables.put("linkedInvoiceStatus", "FULL");
+        variables.put("csrfToken", "csrf-test");
+
+        String html = render("contract/list", variables, "/contracts");
+
+        assertTrue(html.contains("value=\"UNLINKED\""));
+        assertTrue(html.contains("value=\"PARTIAL\""));
+        assertTrue(html.contains("value=\"FULL\""));
+        assertTrue(html.contains("未关联"));
+        assertTrue(html.contains("部分关联"));
+        assertTrue(html.contains("全部关联"));
+        assertTrue(html.contains("badge bg-success"));
+        assertFalse(html.contains("value=\"LINKED\""));
+    }
+
+    @Test
+    void invoiceListTemplate_shouldRenderThreeAssociationStatusFilterAndBadge() {
+        Map<String, Object> variables = baseVariables("发票管理");
+        com.xinyuan.cms.entity.Invoice invoice = new com.xinyuan.cms.entity.Invoice();
+        invoice.setId(8L);
+        invoice.setInvoiceNo("NO-8");
+        invoice.setBuyerName("购买方公司");
+        invoice.setSellerName("销售方公司");
+        invoice.setTotalAmount(new BigDecimal("1000.00"));
+        invoice.setInvoiceDate(LocalDateTime.of(2026, 12, 30, 10, 0));
+        invoice.setAssociationStatus(AssociationStatus.PARTIAL);
+        variables.put("page", PageResult.of(List.of(invoice), 1, 1, 20));
+        variables.put("totalPages", 1);
+        variables.put("contractStatus", "PARTIAL");
+        variables.put("csrfToken", "csrf-test");
+
+        String html = render("invoice/list", variables, "/invoices");
+
+        assertTrue(html.contains("value=\"UNLINKED\""));
+        assertTrue(html.contains("value=\"PARTIAL\""));
+        assertTrue(html.contains("value=\"FULL\""));
+        assertTrue(html.contains("badge bg-warning text-dark"));
+        assertFalse(html.contains("value=\"LINKED\""));
+    }
+
+    @Test
     void contractEditTemplate_shouldRenderInvoiceSelectionAndUnlinkActions() {
         Map<String, Object> variables = baseVariables("编辑合同");
         Contract contract = new Contract();
@@ -138,7 +194,10 @@ class TemplateRenderTest {
         invoice.setSellerName("销售方公司");
         invoice.setTotalAmount(new BigDecimal("1200.00"));
         invoice.setInvoiceDate(LocalDateTime.of(2026, 12, 30, 10, 0));
-        detail.setInvoice(invoice);
+        detail.setInvoices(List.of(invoice));
+        detail.setAssociationStatus(AssociationStatus.FULL);
+        detail.setLinkedInvoiceCount(1);
+        detail.setLinkedInvoiceTotal(new BigDecimal("1200.00"));
         variables.put("editing", true);
         variables.put("contractId", 3L);
         variables.put("contract", contract);
@@ -148,10 +207,11 @@ class TemplateRenderTest {
 
         String html = render("contract/form", variables, "/contracts/3");
 
-        assertTrue(html.contains("更换发票"));
-        assertTrue(html.contains("取消关联"));
+        assertTrue(html.contains("添加关联发票"));
+        assertTrue(html.contains("移除关联"));
+        assertTrue(html.contains("全部关联"));
         assertTrue(html.contains("openInvoiceCandidates(3)"));
-        assertTrue(html.contains("unlinkContractInvoice(3)"));
+        assertTrue(html.contains("unlinkContractInvoice(3, 41)"));
         assertTrue(html.contains("选择关联发票"));
         assertTrue(html.contains("价税合计下限"));
         assertTrue(html.contains("购买方名称"));
@@ -203,9 +263,11 @@ class TemplateRenderTest {
         contract.setTotalAmount(new BigDecimal("1200.00"));
         contract.setContractDate(LocalDate.of(2026, 12, 30));
         contract.setStatus("INITIAL");
-        invoice.setContract(contract);
+        invoice.setContracts(List.of(contract));
+        invoice.setAssociationStatus(AssociationStatus.FULL);
+        invoice.setLinkedContractCount(1);
+        invoice.setLinkedContractTotal(new BigDecimal("1200.00"));
         variables.put("invoice", invoice);
-        variables.put("contractStatusLabel", "未签订");
 
         String html = render("invoice/detail", variables, "/invoices/8");
 
@@ -242,9 +304,8 @@ class TemplateRenderTest {
                 variables.put("invoiceId", 8L);
                 InvoiceDetailVO detail = new InvoiceDetailVO();
                 detail.setAttachment(null);
-                detail.setContract(null);
+                detail.setContracts(List.of());
                 variables.put("detail", detail);
-                variables.put("contractStatusLabel", "");
             }
 
             String html = render("invoice/form", variables, editing ? "/invoices/8/edit" : "/invoices/new");
@@ -296,9 +357,11 @@ class TemplateRenderTest {
         contract.setTotalAmount(new BigDecimal("1200.00"));
         contract.setContractDate(LocalDate.of(2026, 12, 30));
         contract.setStatus("ONE_SEALED");
-        detail.setContract(contract);
+        detail.setContracts(List.of(contract));
+        detail.setAssociationStatus(AssociationStatus.PARTIAL);
+        detail.setLinkedContractCount(1);
+        detail.setLinkedContractTotal(new BigDecimal("1200.00"));
         variables.put("detail", detail);
-        variables.put("contractStatusLabel", "单方签订");
 
         String html = render("invoice/form", variables, "/invoices/8/edit");
 
@@ -308,11 +371,12 @@ class TemplateRenderTest {
         assertTrue(html.contains("deleteInvoiceAttachment(8)"));
         assertTrue(html.contains("甲方公司"));
         assertTrue(html.contains("乙方公司"));
-        assertTrue(html.contains("单方签订"));
+        assertTrue(html.contains("部分关联"));
         assertTrue(html.contains("href=\"/contracts/3\""));
         assertTrue(html.contains("openContractCandidates(8)"));
-        assertTrue(html.contains("更换关联"));
-        assertTrue(html.contains("取消关联"));
+        assertTrue(html.contains("添加关联合同"));
+        assertTrue(html.contains("移除关联"));
+        assertTrue(html.contains("unlinkContract(8, 3)"));
         assertTrue(html.contains("contractCandidateModal"));
     }
 

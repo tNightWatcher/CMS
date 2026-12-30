@@ -52,8 +52,9 @@
                 <label class="form-label small">关联发票状态</label>
                 <select class="form-select form-select-sm" name="linkedInvoiceStatus">
                     <option value="">全部</option>
-                    <option value="LINKED" th:selected="${linkedInvoiceStatus == 'LINKED'}">已关联</option>
-                    <option value="NONE" th:selected="${linkedInvoiceStatus == 'NONE'}">未关联</option>
+                    <option value="UNLINKED" th:selected="${linkedInvoiceStatus == 'UNLINKED'}">未关联</option>
+                    <option value="PARTIAL" th:selected="${linkedInvoiceStatus == 'PARTIAL'}">部分关联</option>
+                    <option value="FULL" th:selected="${linkedInvoiceStatus == 'FULL'}">全部关联</option>
                 </select>
             </div>
             <div class="col-12 col-md-3 col-lg-4 d-flex align-items-end gap-2 pb-2">
@@ -91,8 +92,8 @@
                         <span class="badge bg-info text-dark" th:text="${T(com.xinyuan.cms.enums.ContractStatus).labelOf(c.status)}">状态</span>
                     </td>
                     <td>
-                        <span th:if="${c.invoiceId != null}" class="badge bg-success">已关联</span>
-                        <span th:if="${c.invoiceId == null}" class="badge bg-secondary">未关联</span>
+                        <span class="badge" th:classappend="${c.associationStatus.badgeClass}"
+                              th:text="${c.associationStatus.label}">未关联</span>
                     </td>
                     <td th:text="${c.createTime}">-</td>
                     <td class="text-center text-nowrap">

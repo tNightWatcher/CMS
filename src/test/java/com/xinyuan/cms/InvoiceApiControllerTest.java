@@ -139,6 +139,13 @@ class InvoiceApiControllerTest {
     }
 
     @Test
+    void unlinkContract_shouldDelegateWithContractId() {
+        Result<Void> result = controller.unlinkContract(1L, 5L);
+        assertEquals(0, result.getCode());
+        verify(invoiceService).unlinkContract(1L, 5L);
+    }
+
+    @Test
     void uploadAttachment_shouldRejectDisallowedExtension() {
         MockMultipartFile file = new MockMultipartFile("file", "data.xlsx",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", new byte[10]);

@@ -63,8 +63,9 @@
                 <label class="form-label small">关联合同状态</label>
                 <select class="form-select form-select-sm" name="contractStatus">
                     <option value="">全部</option>
-                    <option value="LINKED" th:selected="${contractStatus == 'LINKED'}">已关联</option>
-                    <option value="NONE" th:selected="${contractStatus == 'NONE'}">未关联</option>
+                    <option value="UNLINKED" th:selected="${contractStatus == 'UNLINKED'}">未关联</option>
+                    <option value="PARTIAL" th:selected="${contractStatus == 'PARTIAL'}">部分关联</option>
+                    <option value="FULL" th:selected="${contractStatus == 'FULL'}">全部关联</option>
                 </select>
             </div>
             <div class="col-12 col-md-3 col-lg-4 d-flex align-items-end gap-2 pb-2">
@@ -106,8 +107,8 @@
                     <td th:text="${inv.invoiceStatus}">状态</td>
                     <td th:text="${inv.issuer}">开票人</td>
                     <td>
-                        <span th:if="${inv.contractId != null}" class="badge bg-success">已关联</span>
-                        <span th:if="${inv.contractId == null}" class="badge bg-secondary">未关联</span>
+                        <span class="badge" th:classappend="${inv.associationStatus.badgeClass}"
+                              th:text="${inv.associationStatus.label}">未关联</span>
                     </td>
                     <td class="text-center text-nowrap">
                         <a data-nav="open" class="btn btn-sm btn-outline-secondary" th:href="@{/invoices/{id}(id=${inv.id})}">详情</a>

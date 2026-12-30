@@ -22,6 +22,8 @@ public interface InvoiceMapper {
 
     Invoice selectById(@Param("id") Long id);
 
+    Invoice selectByIdForUpdate(@Param("id") Long id);
+
     Invoice selectByInvoiceNo(@Param("companyId") Long companyId, @Param("invoiceNo") String invoiceNo);
 
     long countByInvoiceNo(@Param("companyId") Long companyId, @Param("invoiceNo") String invoiceNo);
@@ -37,10 +39,6 @@ public interface InvoiceMapper {
                              @Param("offset") int offset,
                              @Param("size") int size);
 
-    int bindContract(@Param("invoiceId") Long invoiceId, @Param("contractId") Long contractId);
-
-    int unbindContract(@Param("invoiceId") Long invoiceId);
-
     /**
      * 发票多条件查询参数（AND 叠加，空值忽略）。
      */
@@ -55,7 +53,7 @@ public interface InvoiceMapper {
         private String invoiceType;
         private String invoiceStatus;
         private String issuer;
-        /** 关联合同筛选：NONE=未关联合同；LINKED=已关联合同 */
+        /** 关联状态筛选：UNLINKED / PARTIAL / FULL */
         private String contractStatus;
         /** 所属公司 ID（数据隔离，必填） */
         private Long companyId;

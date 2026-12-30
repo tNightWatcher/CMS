@@ -106,29 +106,54 @@
             </div>
 
             <!-- 关联发票 -->
-            <div class="card mb-4">
-                <div class="card-header fw-semibold">关联发票</div>
-                <div class="card-body">
-                    <div th:if="${detail.invoice == null}" class="d-flex flex-wrap align-items-center gap-2">
-                        <span class="text-muted">未关联发票</span>
+            <div class="card mb-4" id="contractInvoiceCard">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span class="fw-semibold">关联发票</span>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge" id="contractAssociationStatus"
+                              th:classappend="${detail.associationStatus.badgeClass}"
+                              th:text="${detail.associationStatus.label}">未关联</span>
                         <button type="button" class="btn btn-sm btn-primary"
-                                th:onclick="openInvoiceCandidates([[${contractId}]])">选择发票</button>
+                                th:onclick="openInvoiceCandidates([[${contractId}]])">添加关联发票</button>
                     </div>
-                    <div th:if="${detail.invoice != null}">
-                        <div class="row g-3">
-                            <div class="col-12"><div class="text-muted small">数电发票号码</div>
-                                <a data-nav="open" th:href="@{/invoices/{id}(id=${detail.invoice.id})}" th:text="${detail.invoice.invoiceNo}">-</a></div>
-                            <div class="col-12"><div class="text-muted small">购买方名称</div><div th:text="${detail.invoice.buyerName} ?: '-'">-</div></div>
-                            <div class="col-12"><div class="text-muted small">销售方名称</div><div th:text="${detail.invoice.sellerName} ?: '-'">-</div></div>
-                            <div class="col-12"><div class="text-muted small">价税合计</div><div class="amount text-start" th:text="${detail.invoice.totalAmount}">-</div></div>
-                            <div class="col-12"><div class="text-muted small">开票日期</div><div th:text="${detail.invoice.invoiceDate}">-</div></div>
-                        </div>
-                        <div class="d-flex flex-wrap gap-2 mt-3">
-                            <button type="button" class="btn btn-sm btn-outline-primary"
-                                    th:onclick="openInvoiceCandidates([[${contractId}]])">更换发票</button>
-                            <button type="button" class="btn btn-sm btn-outline-danger"
-                                    th:onclick="unlinkContractInvoice([[${contractId}]])">取消关联</button>
-                        </div>
+                </div>
+                <div class="card-body" id="contractInvoiceCardBody">
+                    <div class="small text-muted mb-2">
+                        已关联 <span class="fw-semibold" th:text="${detail.linkedInvoiceCount}">0</span> 张发票，
+                        价税合计之和 <span class="fw-semibold" th:text="${detail.linkedInvoiceTotal}">0.00</span> 元；
+                        合同总金额 <span class="fw-semibold" th:text="${detail.totalAmount}">0.00</span> 元。
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered align-middle mb-0">
+                            <thead>
+                            <tr>
+                                <th>数电发票号码</th>
+                                <th>购买方名称</th>
+                                <th>销售方名称</th>
+                                <th class="text-end">价税合计</th>
+                                <th>开票日期</th>
+                                <th class="text-center">操作</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:if="${detail.invoices.isEmpty()}">
+                                <td colspan="6" class="text-center text-muted">暂无关联发票</td>
+                            </tr>
+                            <tr th:each="inv : ${detail.invoices}">
+                                <td th:text="${inv.invoiceNo}">发票号码</td>
+                                <td th:text="${inv.buyerName} ?: '-'">购买方</td>
+                                <td th:text="${inv.sellerName} ?: '-'">销售方</td>
+                                <td class="amount" th:text="${inv.totalAmount}">0.00</td>
+                                <td th:text="${inv.invoiceDate}">-</td>
+                                <td class="text-center text-nowrap">
+                                    <a data-nav="open" class="btn btn-sm btn-outline-primary"
+                                       th:href="@{/invoices/{id}(id=${inv.id})}">查看发票</a>
+                                    <button type="button" class="btn btn-sm btn-outline-danger"
+                                            th:onclick="unlinkContractInvoice([[${contractId}]], [[${inv.id}]])">移除关联</button>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </div>

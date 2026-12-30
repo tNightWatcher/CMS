@@ -180,7 +180,7 @@ public class InvoiceApiController {
     }
 
     /**
-     * 1.7 关联合同（1:1）。
+     * 1.7 发票侧添加一份合同关联；按模型 A 校验，不替换已有关系。
      */
     @PutMapping("/{id}/contract")
     public Result<Void> linkContract(@PathVariable Long id, @RequestBody LinkContractDTO dto) {
@@ -189,11 +189,11 @@ public class InvoiceApiController {
     }
 
     /**
-     * 1.8 取消关联合同。
+     * 1.8 移除一条合同关联。
      */
-    @DeleteMapping("/{id}/contract")
-    public Result<Void> unlinkContract(@PathVariable Long id) {
-        invoiceService.unlinkContract(id);
+    @DeleteMapping("/{id}/contract/{contractId}")
+    public Result<Void> unlinkContract(@PathVariable Long id, @PathVariable Long contractId) {
+        invoiceService.unlinkContract(id, contractId);
         return Result.ok();
     }
 

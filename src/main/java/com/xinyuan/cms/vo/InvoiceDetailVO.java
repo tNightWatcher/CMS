@@ -2,10 +2,12 @@ package com.xinyuan.cms.vo;
 
 import com.xinyuan.cms.entity.InvoiceAttachment;
 import com.xinyuan.cms.entity.InvoiceItem;
+import com.xinyuan.cms.enums.AssociationStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.ArrayList;
 
 /**
  * 发票详情视图对象。
@@ -31,11 +33,13 @@ public class InvoiceDetailVO {
     private String riskLevel;
     private String issuer;
     private String remark;
-    private Long contractId;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
     private List<InvoiceItem> items;
-    private ContractBrief contract;
+    private List<ContractBrief> contracts = new ArrayList<>();
+    private AssociationStatus associationStatus = AssociationStatus.UNLINKED;
+    private Integer linkedContractCount = 0;
+    private BigDecimal linkedContractTotal = BigDecimal.ZERO;
     /** 发票附件（至多一个） */
     private InvoiceAttachment attachment;
 
@@ -248,14 +252,6 @@ public class InvoiceDetailVO {
         this.remark = remark;
     }
 
-    public Long getContractId() {
-        return contractId;
-    }
-
-    public void setContractId(Long contractId) {
-        this.contractId = contractId;
-    }
-
     public LocalDateTime getCreateTime() {
         return createTime;
     }
@@ -280,12 +276,36 @@ public class InvoiceDetailVO {
         this.items = items;
     }
 
-    public ContractBrief getContract() {
-        return contract;
+    public List<ContractBrief> getContracts() {
+        return contracts;
     }
 
-    public void setContract(ContractBrief contract) {
-        this.contract = contract;
+    public void setContracts(List<ContractBrief> contracts) {
+        this.contracts = contracts == null ? new ArrayList<>() : contracts;
+    }
+
+    public AssociationStatus getAssociationStatus() {
+        return associationStatus;
+    }
+
+    public void setAssociationStatus(AssociationStatus associationStatus) {
+        this.associationStatus = associationStatus == null ? AssociationStatus.UNLINKED : associationStatus;
+    }
+
+    public Integer getLinkedContractCount() {
+        return linkedContractCount;
+    }
+
+    public void setLinkedContractCount(Integer linkedContractCount) {
+        this.linkedContractCount = linkedContractCount;
+    }
+
+    public BigDecimal getLinkedContractTotal() {
+        return linkedContractTotal;
+    }
+
+    public void setLinkedContractTotal(BigDecimal linkedContractTotal) {
+        this.linkedContractTotal = linkedContractTotal;
     }
 
     public InvoiceAttachment getAttachment() {
