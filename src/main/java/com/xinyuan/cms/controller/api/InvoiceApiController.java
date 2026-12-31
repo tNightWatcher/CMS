@@ -99,6 +99,7 @@ public class InvoiceApiController {
             @RequestParam(required = false) String invoiceType,
             @RequestParam(required = false) String invoiceStatus,
             @RequestParam(required = false) String issuer,
+            @RequestParam(required = false) String contractStatus,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int size) {
 
@@ -113,6 +114,7 @@ public class InvoiceApiController {
         query.setInvoiceType(trimToNull(invoiceType));
         query.setInvoiceStatus(trimToNull(invoiceStatus));
         query.setIssuer(trimToNull(issuer));
+        query.setContractStatus(trimToNull(contractStatus));
 
         return Result.ok(invoiceService.page(query, page, size));
     }

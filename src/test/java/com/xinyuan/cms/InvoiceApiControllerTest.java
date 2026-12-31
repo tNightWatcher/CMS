@@ -73,11 +73,14 @@ class InvoiceApiControllerTest {
         Result<PageResult<Invoice>> result = controller.list(
                 " 2611 ", new BigDecimal("1"), new BigDecimal("100"),
                 LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31),
-                "购买方", "销方", "数电发票（增值税专用发票）", "正常", "张国昌", 1, 20);
+                "购买方", "销方", "数电发票（增值税专用发票）", "正常", "张国昌", "FULL", 1, 20);
 
         assertEquals(0, result.getCode());
         assertEquals(1, result.getData().getTotal());
-        verify(invoiceService).page(any(InvoiceMapper.InvoiceQuery.class), eq(1), eq(20));
+        org.mockito.ArgumentCaptor<InvoiceMapper.InvoiceQuery> queryCaptor =
+                org.mockito.ArgumentCaptor.forClass(InvoiceMapper.InvoiceQuery.class);
+        verify(invoiceService).page(queryCaptor.capture(), eq(1), eq(20));
+        assertEquals("FULL", queryCaptor.getValue().getContractStatus());
     }
 
     @Test

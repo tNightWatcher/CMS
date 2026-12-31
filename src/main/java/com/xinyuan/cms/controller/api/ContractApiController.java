@@ -97,6 +97,7 @@ public class ContractApiController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate contractDateStart,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate contractDateEnd,
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) String linkedInvoiceStatus,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int size) {
 
@@ -108,6 +109,7 @@ public class ContractApiController {
         query.setContractDateStart(contractDateStart);
         query.setContractDateEnd(contractDateEnd);
         query.setStatus(trimToNull(status));
+        query.setLinkedInvoiceStatus(trimToNull(linkedInvoiceStatus));
 
         return Result.ok(contractService.page(query, page, size));
     }
