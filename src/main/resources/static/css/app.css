@@ -6,11 +6,19 @@
 :root {
     --cms-sidebar-width: 208px;
     --cms-sidebar-width-collapsed: 56px;
-    --cms-sidebar-bg: #1f2a3d;
-    --cms-sidebar-bg-hover: #2a3a54;
+    --cms-sidebar-bg: #ffffff;
+    --cms-sidebar-bg-hover: #eef4fb;
     --cms-sidebar-bg-active: #2f7fe0;
-    --cms-sidebar-text: #c3cddb;
+    --cms-sidebar-text: #3d4857;
+    --cms-sidebar-text-hover: #1f2a3d;
     --cms-sidebar-text-active: #ffffff;
+    --cms-sidebar-brand-text: #1f2733;
+    --cms-sidebar-border: #e3e6ea;
+    --cms-sidebar-scrollbar: rgba(31, 42, 61, 0.18);
+    --cms-sidebar-group-title: #8a919a;
+    --cms-sidebar-flyout-border: #dce2e9;
+    --cms-sidebar-flyout-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    --cms-sidebar-active-border: #8fc4ff;
     --cms-header-height: 52px;
     --cms-tabbar-height: 40px;
     --cms-body-bg: #f2f4f7;
@@ -73,6 +81,7 @@ body {
     flex-direction: column;
     transition: width 0.18s ease, flex-basis 0.18s ease;
     overflow: visible;
+    border-right: 1px solid var(--cms-sidebar-border);
 }
 
 .cms-sidebar.is-collapsed {
@@ -86,7 +95,7 @@ body {
     align-items: center;
     gap: 0.5rem;
     padding: 0 0.9rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid var(--cms-sidebar-border);
     flex: 0 0 auto;
     white-space: nowrap;
     overflow: hidden;
@@ -98,7 +107,7 @@ body {
     flex: 0 0 26px;
     border-radius: 6px;
     background: linear-gradient(135deg, #3f8ef0 0%, #2f7fe0 100%);
-    color: #fff;
+    color: #ffffff;
     font-weight: 700;
     font-size: 14px;
     display: flex;
@@ -107,7 +116,7 @@ body {
 }
 
 .cms-sidebar-brand .brand-text {
-    color: #fff;
+    color: var(--cms-sidebar-brand-text);
     font-weight: 600;
     font-size: 14.5px;
     letter-spacing: 0.5px;
@@ -124,7 +133,7 @@ body {
 }
 
 .cms-sidebar-nav::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.16);
+    background: var(--cms-sidebar-scrollbar);
     border-radius: 2px;
 }
 
@@ -132,7 +141,7 @@ body {
     padding: 0.75rem 1rem 0.35rem;
     font-size: 11px;
     letter-spacing: 1px;
-    color: rgba(255, 255, 255, 0.38);
+    color: var(--cms-sidebar-group-title);
     text-transform: uppercase;
     white-space: nowrap;
 }
@@ -153,7 +162,7 @@ body {
 
 .cms-menu-item:hover {
     background-color: var(--cms-sidebar-bg-hover);
-    color: #fff;
+    color: var(--cms-sidebar-text-hover);
     text-decoration: none;
 }
 
@@ -162,7 +171,7 @@ body {
 .cms-menu-parent-item { cursor: default; }
 .cms-menu-parent.is-active > .cms-menu-parent-item {
     background-color: var(--cms-sidebar-bg-hover);
-    color: #fff;
+    color: var(--cms-sidebar-text-hover);
 }
 .cms-menu-flyout {
     display: none;
@@ -173,16 +182,16 @@ body {
     min-width: 168px;
     padding: 0.35rem 0;
     background: var(--cms-sidebar-bg);
-    border: 1px solid rgba(255,255,255,.12);
+    border: 1px solid var(--cms-sidebar-flyout-border);
     border-radius: 0 6px 6px 0;
-    box-shadow: 0 8px 24px rgba(0,0,0,.22);
+    box-shadow: var(--cms-sidebar-flyout-shadow);
 }
 .cms-menu-parent:hover .cms-menu-flyout { display: block; }
 
 .cms-menu-item.is-active {
     background-color: var(--cms-sidebar-bg-active);
     color: var(--cms-sidebar-text-active);
-    border-left-color: #8fc4ff;
+    border-left-color: var(--cms-sidebar-active-border);
 }
 
 .cms-menu-item .cms-menu-icon {
@@ -238,7 +247,7 @@ body {
 
 .cms-sidebar-footer {
     flex: 0 0 auto;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 1px solid var(--cms-sidebar-border);
     padding: 0.4rem 0;
 }
 
@@ -275,7 +284,7 @@ body {
 
 .cms-menu-icon-btn:hover {
     background-color: var(--cms-sidebar-bg-hover);
-    color: var(--cms-sidebar-text-active);
+    color: var(--cms-sidebar-text-hover);
 }
 
 /* 主题图标：白天显示月亮（点击进入夜晚），夜晚显示太阳 */
@@ -1107,6 +1116,19 @@ html.theme-dark {
     --cms-body-bg: #12161d;
     --cms-border: #2b323d;
     --cms-tabbar-bg: #161b23;
+    --cms-sidebar-bg: #1f2a3d;
+    --cms-sidebar-bg-hover: #2a3a54;
+    --cms-sidebar-bg-active: #2f7fe0;
+    --cms-sidebar-text: #c3cddb;
+    --cms-sidebar-text-hover: #ffffff;
+    --cms-sidebar-text-active: #ffffff;
+    --cms-sidebar-brand-text: #ffffff;
+    --cms-sidebar-border: rgba(255, 255, 255, 0.08);
+    --cms-sidebar-scrollbar: rgba(255, 255, 255, 0.16);
+    --cms-sidebar-group-title: rgba(255, 255, 255, 0.38);
+    --cms-sidebar-flyout-border: rgba(255, 255, 255, 0.12);
+    --cms-sidebar-flyout-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+    --cms-sidebar-active-border: #8fc4ff;
 }
 
 html.theme-dark body {
